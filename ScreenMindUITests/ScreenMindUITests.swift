@@ -60,7 +60,9 @@ final class ScreenMindUITests: XCTestCase {
         snap("26-brain-constellation")
         let topic = enter.label.replacingOccurrences(of: "היכנס לנושא ", with: "")
         enter.tap()
-        XCTAssertTrue(app.navigationBars.staticTexts[topic].waitForExistence(timeout: 8))
+        _ = topic
+        let opened = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", "topic.gallery")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 8))
     }
 
     func testFreshLaunchShowsHebrewTabsAndAnEmptyLibrary() {

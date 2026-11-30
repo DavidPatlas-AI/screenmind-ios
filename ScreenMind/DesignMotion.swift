@@ -316,6 +316,11 @@ struct TopicConstellation: View {
             .accessibilityLabel("מפת הנושאים")
             .accessibilityValue(topics.map { "\($0.name), \($0.count)" }.joined(separator: "، "))
 
+            Text(topics.map { "\($0.name) · \($0.count)" }.joined(separator: "   "))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(NativeTheme.ink)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let first = topics.first {
                 Button { open(first.name) } label: {
                     Text("היכנס ל\(first.name)")
@@ -330,13 +335,10 @@ struct TopicConstellation: View {
     }
 
     private func open(_ name: String) {
-        if quiet {
-            onSelect(name)
-            return
-        }
-        flight = name
+        if !quiet { flight = name }
         let select = onSelect
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+        let delay = quiet ? 0.0 : 0.35
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             select(name)
         }
     }
@@ -449,24 +451,17 @@ private struct TopicScene: UIViewRepresentable {
             for (index, topic) in topics.enumerated() {
                 let angle = Double(index) / Double(count) * 2 * Double.pi
                 let position = SCNVector3(
-                    Float(cos(angle) * 1.45),
-                    Float(sin(Double(index) * 1.3) * 0.28),
-                    Float(sin(angle) * 1.45)
+                    Float(cos(angle) * 1.15),
+                    Float(sin(Double(index) * 1.7) * 0.42),
+                    Float(sin(angle) * 1.15)
                 )
-                let radius = CGFloat(0.11) + CGFloat(0.012) * CGFloat(min(topic.count, 8))
+                let radius = CGFloat(0.16) + CGFloat(0.02) * CGFloat(min(topic.count, 6))
                 let sphere = SCNSphere(radius: radius)
-                sphere.segmentCount = 16
+                sphere.segmentCount = 24
                 sphere.materials = [Self.glow(dark: dark, strong: false)]
                 let node = SCNNode(geometry: sphere)
                 node.position = position
                 node.name = "topic:\(topic.name)"
-                let plate = SCNPlane(width: 0.86, height: 0.34)
-                plate.cornerRadius = 0.08
-                plate.materials = [Self.label(topic, dark: dark)]
-                let plateNode = SCNNode(geometry: plate)
-                plateNode.position = SCNVector3(0, -0.28, 0)
-                plateNode.constraints = [SCNBillboardConstraint()]
-                node.addChildNode(plateNode)
                 orbit.addChildNode(node)
                 orbit.addChildNode(Self.link(to: position, dark: dark))
             }
@@ -479,7 +474,7 @@ private struct TopicScene: UIViewRepresentable {
             cameraNode.camera?.fieldOfView = 46
             cameraNode.camera?.zNear = 0.05
             cameraNode.camera?.zFar = 30
-            cameraNode.position = SCNVector3(0, 0.35, 4.15)
+            cameraNode.position = SCNVector3(0, 0.55, 3.05)
             scene.rootNode.addChildNode(cameraNode)
 
             let ambient = SCNNode()
@@ -526,38 +521,6 @@ private struct TopicScene: UIViewRepresentable {
             material.emission.contents = color.withAlphaComponent(strong ? 0.85 : 0.45)
             material.metalness.contents = 0.15
             material.roughness.contents = 0.35
-            return material
-        }
-
-        private static func label(_ topic: TopicStar, dark: Bool) -> SCNMaterial {
-            let renderer = UIGraphicsImageRenderer(size: CGSize(width: 220, height: 88))
-            let image = renderer.image { _ in
-                let card = dark ? UIColor(white: 0.16, alpha: 0.92) : UIColor(white: 1, alpha: 0.94)
-                card.setFill()
-                UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 220, height: 88), cornerRadius: 18).fill()
-                let style = NSMutableParagraphStyle()
-                style.alignment = .center
-                let ink = dark ? UIColor.white : UIColor(red: 0.11, green: 0.14, blue: 0.13, alpha: 1)
-                let name = NSAttributedString(string: topic.name, attributes: [
-                    .font: UIFont.systemFont(ofSize: 28, weight: .semibold),
-                    .foregroundColor: ink,
-                    .paragraphStyle: style
-                ])
-                name.draw(in: CGRect(x: 8, y: 8, width: 204, height: 36))
-                let accent = dark
-                    ? UIColor(red: 0.49, green: 0.78, blue: 0.72, alpha: 1)
-                    : UIColor(red: 0.11, green: 0.40, blue: 0.36, alpha: 1)
-                let count = NSAttributedString(string: "\(topic.count)", attributes: [
-                    .font: UIFont.systemFont(ofSize: 24, weight: .bold),
-                    .foregroundColor: accent,
-                    .paragraphStyle: style
-                ])
-                count.draw(in: CGRect(x: 8, y: 46, width: 204, height: 32))
-            }
-            let material = SCNMaterial()
-            material.diffuse.contents = image
-            material.lightingModel = .constant
-            material.isDoubleSided = true
             return material
         }
 

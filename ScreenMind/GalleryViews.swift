@@ -519,8 +519,13 @@ struct CollectionsGalleryView: View {
             .padding(20)
         }
         .background(NativeTheme.canvas)
-        .navigationDestination(item: $route) { name in
-            TopicGallery(name: name, items: topics.first { $0.name == name }?.items ?? [], open: open)
+        .background {
+            NavigationLink(isActive: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
+                TopicGallery(name: route ?? "", items: topics.first { $0.name == route }?.items ?? [], open: open)
+            } label: {
+                EmptyView()
+            }
+            .accessibilityHidden(true)
         }
         .onAppear { promote() }
         .onChange(of: focus) { _, _ in promote() }
@@ -528,8 +533,10 @@ struct CollectionsGalleryView: View {
 
     private func promote() {
         guard let name = focus else { return }
-        route = name
-        focus = nil
+        DispatchQueue.main.async {
+            route = name
+            focus = nil
+        }
     }
 
     private func collectionRow(name: String, items: [Capture], caption: String) -> some View {
@@ -566,6 +573,7 @@ private struct TopicGallery: View {
         .background(NativeTheme.canvas)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("topic.gallery")
     }
 }
 
