@@ -1,0 +1,599 @@
+import SwiftUI
+
+struct MemoryGallery: View {
+    @EnvironmentObject private var library: NativeLibrary
+    @Binding var filter: String?
+    @Binding var keyword: String?
+    @State private var showCleanupOptions = false
+    let onSearch: () -> Void
+    let onOpen: (Capture) -> Void
+    let onScan: () -> Void
+    let onScanAll: () -> Void
+
+    private var visible: [Capture] {
+        library.active.filter { capture in
+            if let filter, !MemoryReading.collectionKeys(capture).contains(filter) { return false }
+            if let keyword, !keyword.isEmpty {
+                let card = MemoryReading.present(capture)
+                let hay = card.title + "\n" + card.summary + "\n" + capture.text + "\n" + capture.title
+                if !hay.contains(keyword) { return false }
+            }
+            return true
+        }
+        .sorted { lhs, rhs in
+            if lhs.sourceDate != rhs.sourceDate { return lhs.sourceDate > rhs.sourceDate }
+            return lhs.id < rhs.id
+        }
+    }
+
+    private struct Chip: Identifiable {
+        var name: String
+        var count: Int
+        var id: String { name }
+    }
+
+    private var chips: [Chip] {
+        var counts: [String: Int] = [:]
+        for capture in library.active {
+            for key in MemoryReading.collectionKeys(capture) { counts[key, default: 0] += 1 }
+        }
+        return counts.map { Chip(name: $0.key, count: $0.value) }.sorted { lhs, rhs in
+            lhs.count == rhs.count ? lhs.name < rhs.name : lhs.count > rhs.count
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if library.captures.isEmpty {
+                    empty
+                } else {
+                    header
+                    search
+                    if !chips.isEmpty { chipRow }
+                    if let insight = MemoryInsights.make(from: library.captures) {
+                        insightCard(insight)
+                    }
+                    if visible.isEmpty {
+                        ContentUnavailableView("אין צילומים בנושא הזה.", systemImage: "photo.on.rectangle.angled")
+                    } else {
+                        Text("אחרונים").font(.title3.bold()).foregroundStyle(NativeTheme.ink)
+                        MemoryPoster(capture: visible[0]) { onOpen(visible[0]) }
+                        if visible.count > 1 {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                ForEach(Array(visible.dropFirst())) { capture in
+                                    MemoryTile(capture: capture) { onOpen(capture) }
+                                }
+                            }
+                        }
+                    }
+                }
+                if continueScan { continueButton }
+                if library.spaceOffer != nil {
+                    DisclosureGroup("פינוי תמונות (רשות)", isExpanded: $showCleanupOptions) {
+                        Text("לפני מחיקת צילום חשוב, שמור עותק מלא מחוץ לאפליקציה. סריקת אלבום שומרת תמונה מוקטנת.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        SpaceOfferBar()
+                    }
+                    .padding(16)
+                    .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }
+            .padding(20)
+        }
+        .background(NativeTheme.canvas)
+        .accessibilityIdentifier("home.gallery")
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(library.active.count) צילומים")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(NativeTheme.accent)
+            Text("הזיכרון")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundStyle(NativeTheme.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 4)
+    }
+
+    private var search: some View {
+        Button(action: onSearch) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                Text("חפש או שאל את הזיכרון").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.memoryChat")
+        .accessibilityLabel("חפש או שאל את הזיכרון")
+    }
+
+    private var chipRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("הכל", selected: filter == nil) { filter = nil; keyword = nil }
+                ForEach(chips) { item in
+                    chip(item.count > 1 ? "\(item.count) \(item.name)" : item.name, selected: filter == item.name) {
+                        filter = item.name
+                        keyword = nil
+                    }
+                    .accessibilityLabel(item.name)
+                }
+            }
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .foregroundStyle(selected ? Color.white : NativeTheme.ink)
+                .background(selected ? NativeTheme.accent : NativeTheme.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func insightCard(_ insight: MemoryInsight) -> some View {
+        Button {
+            filter = insight.category
+            keyword = insight.keyword
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("המוח הבחין").font(.caption.weight(.semibold)).foregroundStyle(NativeTheme.accent)
+                Text(insight.message).font(.title3.weight(.semibold)).foregroundStyle(NativeTheme.ink)
+                    .multilineTextAlignment(.leading)
+                Text("הצג אותם").font(.subheadline.weight(.semibold)).foregroundStyle(NativeTheme.accent)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(NativeTheme.mint, in: RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(insight.message)
+    }
+
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            ContentUnavailableView {
+                Label("מתחילים בכמה צילומים.", systemImage: "photo.on.rectangle.angled")
+            } description: {
+                Text("בחר צילומים בכפתור + או סרוק את האלבום. הזיהוי נשאר במכשיר, בלי לבחור כוונה.")
+            }
+            if library.albumScan.status == .idle || library.albumScan.status == .finished {
+                Button(action: onScanAll) {
+                    Label("סרוק את כל צילומי המסך", systemImage: "photo.stack")
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.borderedProminent)
+                Button(action: onScan) {
+                    Label("סרוק צילומי מסך", systemImage: "photo.badge.magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    private var continueScan: Bool {
+        switch library.albumScan.status {
+        case .paused, .interrupted, .cancelled: return true
+        default: return false
+        }
+    }
+
+    private var continueButton: some View {
+        Button(action: onScanAll) {
+            Label("המשך סריקה", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.borderedProminent)
+    }
+}
+
+struct MemoryPoster: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let capture: Capture
+    let action: () -> Void
+    private var card: MemoryCard { MemoryReading.present(capture) }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack(alignment: .bottomLeading) {
+                    MemoryPhoto(capture: capture, height: 230)
+                    LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let pill = pillText {
+                            Text(pill).font(.caption.weight(.bold)).padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(.white.opacity(0.92), in: Capsule()).foregroundStyle(NativeTheme.ink)
+                        }
+                        Text(card.title).font(.title3.bold()).foregroundStyle(.white).lineLimit(2)
+                    }
+                    .padding(16)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+            }
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.title)
+    }
+
+    private var pillText: String? { card.category ?? (capture.hasManualCollection ? capture.collection : nil) }
+}
+
+struct MemoryTile: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let capture: Capture
+    let action: () -> Void
+    private var card: MemoryCard { MemoryReading.present(capture) }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                MemoryPhoto(capture: capture, height: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                Text(card.title).font(.subheadline.weight(.semibold)).foregroundStyle(NativeTheme.ink)
+                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                Text(card.meta).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let pill = card.category ?? (capture.hasManualCollection ? capture.collection : nil) {
+                    Text(pill).font(.caption2.weight(.bold)).lineLimit(1)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(NativeTheme.mint, in: Capsule()).foregroundStyle(NativeTheme.accent)
+                }
+            }
+            .padding(10)
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.title)
+    }
+}
+
+struct MemoryPhoto: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let capture: Capture
+    var height: CGFloat
+    var body: some View {
+        Group {
+            if let image = library.thumbnail(capture) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Rectangle().fill(NativeTheme.mint)
+                    .overlay { Image(systemName: "photo").font(.title2).foregroundStyle(NativeTheme.accent) }
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: height).clipped()
+    }
+}
+
+struct AskMemoryView: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let open: (Capture) -> Void
+    var draft: String
+    var nonce: Int
+    @State private var question = ""
+    @State private var turns: [AskTurn] = []
+    @State private var note = ""
+    @State private var consumedNonce = 0
+
+    private struct AskTurn: Identifiable {
+        let id = UUID()
+        let question: String
+        let answer: MemoryAnswer
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("המוח").font(.system(size: 40, weight: .bold)).foregroundStyle(NativeTheme.ink)
+                if library.active.isEmpty {
+                    ContentUnavailableView {
+                        Label("המוח מתמלא מצילומים.", systemImage: "sparkles")
+                    } description: {
+                        Text("אחרי הסריקה אפשר לשאול על מה שנשמר. החיפוש נשאר במכשיר.")
+                    }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
+                                Button(suggestion) { ask(suggestion) }
+                                    .buttonStyle(.bordered)
+                                    .tint(NativeTheme.accent)
+                            }
+                        }
+                    }
+                    ForEach(turns) { turn in
+                        Text(turn.question)
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .background(NativeTheme.accent, in: RoundedRectangle(cornerRadius: 18))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(turn.answer.sentence).font(.body).foregroundStyle(NativeTheme.ink)
+                        ForEach(turn.answer.ids, id: \.self) { id in
+                            if let capture = library.capture(id) {
+                                AskRow(capture: capture) { open(capture) }
+                            }
+                        }
+                        if let suggestion = turn.answer.suggestion {
+                            Button(suggestion) {
+                                note = "אפשר לבנות מזה רשימה בהמשך, כאן באפליקציה."
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(NativeTheme.accent)
+                        }
+                    }
+                    if !note.isEmpty {
+                        Text(note).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(20)
+            .padding(.bottom, 12)
+        }
+        .background(NativeTheme.canvas)
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 10) {
+                TextField("שאל את הזיכרון…", text: $question)
+                    .textFieldStyle(.plain)
+                    .submitLabel(.send)
+                    .onSubmit { ask(question) }
+                    .accessibilityLabel("שאל את הזיכרון")
+                Button { ask(question) } label: {
+                    Image(systemName: "arrow.up.circle.fill").font(.title2)
+                }
+                .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("שלח שאלה")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(NativeTheme.surface, in: Capsule())
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        }
+        .onAppear { consumeDraft() }
+        .onChange(of: nonce) { _, _ in consumeDraft() }
+    }
+
+    private func consumeDraft() {
+        guard nonce != consumedNonce else { return }
+        consumedNonce = nonce
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        ask(text)
+    }
+
+    private func ask(_ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let answer = MemoryAsk.answer(question: text, captures: library.captures)
+        turns.append(AskTurn(question: text, answer: answer))
+        question = ""
+        note = ""
+    }
+}
+
+private struct AskRow: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let capture: Capture
+    let action: () -> Void
+    private var card: MemoryCard { MemoryReading.present(capture) }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(card.title).font(.headline).foregroundStyle(NativeTheme.ink).lineLimit(2)
+                    Text(card.meta).font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                MemoryPhoto(capture: capture, height: 64)
+                    .frame(width: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .padding(12)
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.title)
+    }
+}
+
+struct CollectionsGalleryView: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let open: (Capture) -> Void
+
+    private struct Topic: Identifiable {
+        var name: String
+        var items: [Capture]
+        var id: String { name }
+    }
+
+    private var topics: [Topic] {
+        var groups: [String: [Capture]] = [:]
+        for capture in library.active {
+            for key in MemoryReading.collectionKeys(capture) {
+                groups[key, default: []].append(capture)
+            }
+        }
+        return groups.map { name, items in
+            Topic(name: name, items: items.sorted { $0.sourceDate > $1.sourceDate })
+        }.sorted { lhs, rhs in
+            lhs.items.count == rhs.items.count ? lhs.name < rhs.name : lhs.items.count > rhs.items.count
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("האוספים").font(.system(size: 40, weight: .bold)).foregroundStyle(NativeTheme.ink)
+                Text("נושאים ופרויקטים שנבנים לבד. אין צורך לתייק.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                let projects = ProjectCluster.build(from: library.active)
+                if !projects.isEmpty {
+                    Text("פרויקטים").font(.title3.bold())
+                    ForEach(projects) { cluster in
+                        NavigationLink {
+                            ProjectTimelineView(cluster: cluster, open: open)
+                        } label: {
+                            collectionRow(name: cluster.title, items: cluster.sources, caption: "פרויקט")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(cluster.title)
+                        .accessibilityAddTraits(.isButton)
+                    }
+                }
+                if topics.isEmpty && projects.isEmpty {
+                    ContentUnavailableView("האוספים יופיעו אחרי כמה צילומים.", systemImage: "square.grid.2x2")
+                }
+                if !topics.isEmpty {
+                    Text("נושאים").font(.title3.bold())
+                    ForEach(topics) { topic in
+                        NavigationLink {
+                            TopicGallery(name: topic.name, items: topic.items, open: open)
+                        } label: {
+                            collectionRow(name: topic.name, items: topic.items, caption: "\(topic.items.count)")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(topic.name)
+                        .accessibilityAddTraits(.isButton)
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(NativeTheme.canvas)
+    }
+
+    private func collectionRow(name: String, items: [Capture], caption: String) -> some View {
+        HStack(spacing: 12) {
+            MemoryPhoto(capture: items[0], height: 72)
+                .frame(width: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.headline).foregroundStyle(NativeTheme.ink).lineLimit(1)
+                Text(caption).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+private struct TopicGallery: View {
+    let name: String
+    let items: [Capture]
+    let open: (Capture) -> Void
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(items) { capture in
+                    MemoryTile(capture: capture) { open(capture) }
+                }
+            }
+            .padding(16)
+        }
+        .background(NativeTheme.canvas)
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct TodayMemoryView: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let open: (Capture) -> Void
+    @State private var note = ""
+
+    private var forgotten: [Capture] { TodayBoard.forgotten(library.captures) }
+    private var actions: [TodayAction] { TodayBoard.actions(library.captures) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("היום שלי").font(.system(size: 40, weight: .bold)).foregroundStyle(NativeTheme.ink)
+                Text("הצעות בלבד. אפשר לפתוח, או להתעלם.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if !library.cleanupSummary.isEmpty {
+                    NavigationLink { AlbumCleanupView() } label: {
+                        Label("בדוק מה אפשר לפנות", systemImage: "square.grid.2x2")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                }
+                if actions.isEmpty && forgotten.isEmpty {
+                    ContentUnavailableView("הכול רגוע בינתיים.", systemImage: "sun.max",
+                                           description: Text("כשיהיה מתכון, מחיר, או צילום ישן, הם יופיעו כאן. בלי חובה לאשר."))
+                }
+                if !actions.isEmpty {
+                    Text("אפשר לעשות").font(.title3.bold())
+                    ForEach(actions) { row in
+                        actionCard(row.capture, row.action)
+                    }
+                }
+                if !forgotten.isEmpty {
+                    Text("שכחת?").font(.title3.bold())
+                    ForEach(forgotten) { capture in
+                        MemoryTile(capture: capture) {
+                            library.update(capture.id) { MemoryCorrections.noteResurfaced(&$0) }
+                            if let current = library.capture(capture.id) { open(current) }
+                        }
+                    }
+                }
+                NavigationLink {
+                    NativeActionsView(open: open)
+                } label: {
+                    Label("משימות שאישרת", systemImage: "checklist")
+                }
+                .font(.subheadline)
+                if !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.secondary) }
+            }
+            .padding(20)
+        }
+        .background(NativeTheme.canvas)
+    }
+
+    private func actionCard(_ capture: Capture, _ action: SuggestedAction) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                open(capture)
+            } label: {
+                HStack {
+                    Text(action.title).font(.headline).foregroundStyle(NativeTheme.ink)
+                    Spacer()
+                    Text(MemoryReading.present(capture).title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            HStack {
+                Button("לא עכשיו") {
+                    library.update(capture.id) { MemoryCorrections.setAction(&$0, id: action.id, status: .dismissed) }
+                }
+                .buttonStyle(.bordered)
+                Button("שמור להמשך") {
+                    library.update(capture.id) { MemoryCorrections.setAction(&$0, id: action.id, status: .accepted) }
+                    note = "נשמר להמשך. בלי לצאת מהאפליקציה."
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .font(.subheadline)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+    }
+}

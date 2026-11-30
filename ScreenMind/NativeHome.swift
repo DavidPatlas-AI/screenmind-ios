@@ -13,26 +13,23 @@ struct NativeHome: View {
     @State private var settings = false
     private enum ScanPrompt { case short, album }
     @State private var scanPrompt: ScanPrompt?
-    @State private var albumCleanup = false
-    @State private var showCleanupOptions = false
+    @State private var galleryFilter: String?
+    @State private var galleryKeyword: String?
+    @State private var askDraft = ""
+    @State private var askNonce = 0
     var body: some View {
         TabView(selection: $tab) {
-            tabPage { home.navigationTitle("ScreenMind").toolbar { toolbar } }
-                .tabItem { Label("בית", systemImage: "house") }.tag(0)
+            tabPage { gallery.toolbar { toolbar } }
+                .tabItem { Label("הזיכרון", systemImage: "house") }.tag(0)
             tabPage {
-                NativeLibraryView(open: { selected = $0 }, cleanup: { cleanup = CaptureSelection(ids: $0) }, onScan: { scanPrompt = .short }, onScanAll: { scanPrompt = .album })
-                    .navigationTitle("הספרייה").toolbar { toolbar }
-            }.tabItem { Label("ספרייה", systemImage: "square.stack") }.tag(1)
+                CollectionsGalleryView(open: { selected = $0 }).toolbar { toolbar }
+            }.tabItem { Label("האוספים", systemImage: "square.grid.2x2") }.tag(1)
             tabPage {
-                IdeasBrainView(open: { selected = $0 }, onScan: { scanPrompt = .short }, onScanAll: { scanPrompt = .album })
-                    .navigationTitle("המוח").toolbar { toolbar }
-            }.tabItem { Label("המוח", systemImage: "brain.head.profile") }.tag(2)
+                AskMemoryView(open: { selected = $0 }, draft: askDraft, nonce: askNonce).toolbar { toolbar }
+            }.tabItem { Label("המוח", systemImage: "sparkles") }.tag(2)
             tabPage {
-                NativeCollectionsView(open: { selected = $0 }).navigationTitle("מרחבים").toolbar { toolbar }
-            }.tabItem { Label("מרחבים", systemImage: "folder") }.tag(3)
-            tabPage {
-                NativeActionsView(open: { selected = $0 }).toolbar { toolbar }
-            }.tabItem { Label("הצעד הבא", systemImage: "checklist") }.tag(4)
+                TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
+            }.tabItem { Label("היום שלי", systemImage: "sun.max") }.tag(3)
         }
         .privacySensitive()
         .overlay {
@@ -50,13 +47,28 @@ struct NativeHome: View {
             guard !items.isEmpty else { return }
             Task { await library.importPicker(items); picker = [] }
         }
-        .sheet(item: $selected) { capture in NavigationStack { CaptureDetail(id: capture.id) } }
+        .sheet(item: $selected) { capture in
+            NavigationStack {
+                CaptureDetail(id: capture.id, onAsk: { question in
+                    askDraft = question
+                    askNonce += 1
+                    selected = nil
+                    tab = 2
+                })
+            }
+        }
         .sheet(isPresented: $review) { NavigationStack { NativeReviewView(requestedIDs: reviewIDs) } }
         .sheet(item: $cleanup) { selection in CleanupView(ids: selection.ids) }
-        .sheet(isPresented: $settings) { NativeSettingsView() }
-        .sheet(isPresented: $albumCleanup) { AlbumCleanupView() }
+        .sheet(isPresented: $settings) {
+            NativeSettingsView(
+                open: { capture in settings = false; selected = capture },
+                cleanupSelection: { cleanup = CaptureSelection(ids: $0) },
+                onScan: { scanPrompt = .short },
+                onScanAll: { scanPrompt = .album }
+            )
+        }
         .onChange(of: library.albumScan.finishedToken) { _, token in
-            if token > 0 { tab = 3 }
+            if token > 0 { tab = 0 }
         }
         .sheet(item: $library.report, onDismiss: {
             if reviewAfterImport { reviewAfterImport = false; review = true }
@@ -133,270 +145,17 @@ struct NativeHome: View {
             }
         }
     }
-    private var albumButtonTitle: String {
-        switch library.albumScan.status {
-        case .paused, .interrupted, .cancelled: return "המשך סריקה"
-        case .finished: return "סרוק צילומים חדשים"
-        default: return "סרוק את כל צילומי המסך"
-        }
+    private var gallery: some View {
+        MemoryGallery(
+            filter: $galleryFilter,
+            keyword: $galleryKeyword,
+            onSearch: { tab = 2 },
+            onOpen: { selected = $0 },
+            onScan: { scanPrompt = .short },
+            onScanAll: { scanPrompt = .album }
+        )
     }
-    private var albumCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if library.albumScan.status == .running {
-                Text("סורק את כל צילומי המסך").font(.headline)
-                ProgressView(value: library.albumScan.fraction)
-                if !library.albumScan.progressLine.isEmpty {
-                    Text(library.albumScan.progressLine).font(.subheadline).foregroundStyle(.secondary)
-                }
-                if library.albumScan.pausing {
-                    Text("מסיים את הצילום הנוכחי…").font(.caption).foregroundStyle(.secondary)
-                }
-            } else {
-                Button {
-                    if library.albumScan.status == .paused || library.albumScan.status == .interrupted || library.albumScan.status == .cancelled {
-                        Task { await library.scanAllScreenshots() }
-                    } else { scanPrompt = .album }
-                } label: {
-                    Label(albumButtonTitle, systemImage: "photo.stack")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(library.busy)
-                if !library.albumScan.progressLine.isEmpty {
-                    Text(library.albumScan.progressLine).font(.subheadline).foregroundStyle(.secondary)
-                }
-                if library.albumScan.failures > 0 {
-                    Button("נסה שוב את מה שלא נקרא") { Task { await library.retryFailedAlbumScan() } }
-                        .font(.subheadline)
-                }
-            }
-            if !library.cleanupSummary.isEmpty {
-                Button { albumCleanup = true } label: {
-                    Label("בדוק מה אפשר לפנות", systemImage: "square.grid.2x2")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 22))
-    }
-    private var libraryOverview: some View {
-        let openTasks = library.active.filter { $0.hasTask && $0.reviewedAt != nil && $0.taskCompletedAt == nil }.count
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("הספרייה שלי").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-            Text(library.captures.count, format: .number)
-                .font(.system(.largeTitle, design: .rounded).bold())
-                .monospacedDigit()
-                .accessibilityLabel("\(library.captures.count) מקורות בארכיון")
-            Text("מקורות בארכיון").font(.subheadline).foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Text("\(library.collections.count) נושאים")
-                    Text("·").accessibilityHidden(true)
-                    Text("\(openTasks) משימות פתוחות")
-                }.fixedSize(horizontal: true, vertical: false)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(library.collections.count) נושאים")
-                    Text("\(openTasks) משימות פתוחות")
-                }
-            }.font(.subheadline.weight(.medium)).foregroundStyle(NativeTheme.accent)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
-        .accessibilityElement(children: .combine)
-    }
-    private var homeSearch: some View {
-        NavigationLink {
-            MemorySearchView(open: { selected = $0 })
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").foregroundStyle(NativeTheme.accent)
-                    .accessibilityHidden(true)
-                Text("מה אני רוצה למצוא?").font(.headline)
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.backward").font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary).accessibilityHidden(true)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 15))
-        }.buttonStyle(.plain)
-    }
-    private func featureLabel(_ title: String, subtitle: String, icon: String) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(NativeTheme.accent)
-                .frame(width: 44, height: 44)
-                .background(NativeTheme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.headline).foregroundStyle(.primary)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.backward").font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary).accessibilityHidden(true)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-    }
-    private var knowledgeHub: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("מרכז הזיכרון").font(.title2.bold())
-            NavigationLink {
-                MemorySearchView(open: { selected = $0 })
-            } label: {
-                hubLabel("שאל את הזיכרון", detail: "חיפוש מקומי ושאלות המשך", icon: "magnifyingglass")
-            }
-            NavigationLink {
-                GroundedArticleView(title: "", captures: [], open: { selected = $0 })
-            } label: {
-                hubLabel("מחברת ותובנות", detail: "טיוטות שמורות ומפת קשרים", icon: "book.closed")
-            }
-            Button { tab = 2 } label: {
-                hubLabel("המוח שלי", detail: "רעיונות וצילומי מסך", icon: "brain.head.profile")
-            }
-            Button { tab = 3 } label: {
-                hubLabel("מרחבי ידע", detail: "נושאים ואוספים", icon: "folder")
-            }
-            Button { tab = 4 } label: {
-                hubLabel("הצעד הבא", detail: "משימות ופעולות", icon: "checklist")
-            }
-        }.buttonStyle(.plain)
-    }
-    private func hubLabel(_ title: String, detail: String, icon: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon).font(.title2).foregroundStyle(NativeTheme.accent)
-                .frame(width: 36).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.headline).foregroundStyle(.primary)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        }.padding(14).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-    }
-    private var home: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("הידע שלך, במקום אחד").font(.largeTitle.weight(.semibold))
-                    Text("חפש, גלה וחזור למה שחשוב לך.").foregroundStyle(.secondary)
-                }.padding(.top, 8)
-                if !library.captures.isEmpty {
-                    libraryOverview
-                    if !library.pending.isEmpty {
-                        Button {
-                            reviewIDs = nil
-                            review = true
-                        } label: {
-                            Label("סקירה ידנית (רשות)", systemImage: "checkmark.square")
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }.buttonStyle(.bordered).accessibilityLabel("לסקירה")
-                    }
-                }
-                knowledgeHub
-                albumCard
-                if library.captures.isEmpty {
-                    ContentUnavailableView {
-                        Label("מתחילים בכמה צילומים.", systemImage: "photo.on.rectangle.angled")
-                    } description: {
-                        #if SCREENMIND_PERSONAL
-                        Text("בחר צילומים בכפתור + או סרוק את האלבום באישור גישה. המקור נשמר לפני זיהוי הטקסט.")
-                        #else
-                        Text("בחר צילומים בכפתור +, או שתף תמונה מכל אפליקציה אל ScreenMind. המקור נשמר לפני זיהוי הטקסט.")
-                        #endif
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("לגלות ולזכור").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        NavigationLink {
-                            MemoryChatView(open: { selected = $0 })
-                        } label: {
-                            featureLabel("שיחה עם הזיכרון", subtitle: "שאל שאלה ומצא מקורות", icon: "bubble.left.and.bubble.right")
-                        }.buttonStyle(.plain).accessibilityIdentifier("home.memoryChat")
-                        NavigationLink {
-                            AttentionCenterView(open: { selected = $0 })
-                        } label: {
-                            featureLabel("מרכז תשומת הלב", subtitle: "משימות והזדמנויות לבדיקה", icon: "bell.badge")
-                        }.buttonStyle(.plain).accessibilityIdentifier("home.attention")
-                        NavigationLink {
-                            MemoryDiscoveryView(open: { selected = $0 })
-                        } label: {
-                            featureLabel("גלה מחדש", subtitle: "חזור לרעיונות ולמקורות ישנים", icon: "clock.arrow.circlepath")
-                        }.buttonStyle(.plain)
-                        Button { tab = 2 } label: {
-                            featureLabel("המוח של הרעיונות", subtitle: "מפת הנושאים והקשרים", icon: "brain.head.profile")
-                        }.buttonStyle(.plain).accessibilityLabel("המוח של הרעיונות")
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("ליצור ולפעול").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        NavigationLink {
-                            ArticleStudioView(open: { selected = $0 })
-                        } label: {
-                            featureLabel("צור כתבה מהמקורות", subtitle: "בחר צילומים וחבר טיוטה", icon: "doc.text")
-                        }.buttonStyle(.plain).accessibilityIdentifier("home.article")
-                        Button { tab = 4 } label: {
-                            featureLabel("הצעד הבא", subtitle: "משימות שאישרת ותזכורות", icon: "checklist")
-                        }.buttonStyle(.plain)
-                        Button { tab = 3 } label: {
-                            featureLabel("פתח את הנושאים שלך", subtitle: "מרחבים ופרויקטים", icon: "folder")
-                        }.buttonStyle(.plain)
-                        NavigationLink {
-                            AIEnrichmentView()
-                        } label: {
-                            featureLabel("ניתוח תוכן מתקדם ב־AI (רשות)", subtitle: "דורש שרת ואישור שליחה", icon: "sparkles")
-                        }.buttonStyle(.plain)
-                        if library.textAttentionCount > 0 {
-                            Text("\(library.textAttentionCount) צילומים ללא טקסט או עם שגיאת זיהוי. אפשר לחזור אליהם לפי הצורך.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    HStack {
-                        Text("נשמרו לאחרונה").font(.title3.weight(.medium)).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button("לכל הספרייה") { tab = 1 }.font(.subheadline)
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 14)], spacing: 16) {
-                        ForEach(Array(library.active.prefix(4))) { capture in
-                            CaptureTile(capture: capture, selected: false) { selected = capture }
-                        }
-                    }
-                    if !library.active.filter({ $0.reviewedAt != nil && $0.photoDeletedAt == nil }).isEmpty {
-                        Button {
-                            cleanup = CaptureSelection(ids: Set(library.active.filter { $0.reviewedAt != nil && $0.photoDeletedAt == nil }.prefix(20).map(\.id)))
-                        } label: { Label("עותק נוסף, ואז בדיקת פינוי", systemImage: "checkmark.shield") }
-                            .buttonStyle(.bordered).controlSize(.large)
-                    }
-                }
-                Button { scanPrompt = .short } label: {
-                    Label("סרוק צילומי מסך באישור גישה", systemImage: "photo.badge.magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                }.buttonStyle(.bordered).disabled(library.busy)
-                if library.spaceOffer != nil {
-                    DisclosureGroup("פינוי תמונות (רשות)", isExpanded: $showCleanupOptions) {
-                        Text("לפני מחיקת צילום חשוב, שמור עותק מלא מחוץ לאפליקציה. סריקת אלבום שומרת תמונה מוקטנת.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        SpaceOfferBar()
-                    }.padding(16)
-                        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-                }
-                Label("הזיהוי והמיון הבסיסי במכשיר. ניתוח AI חיצוני רק לאחר אישור מפורש.", systemImage: "lock.shield")
-                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
-            }.padding(20)
-        }.background(NativeTheme.canvas)
-    }
+
 }
 struct CaptureTile: View {
     @EnvironmentObject private var library: NativeLibrary

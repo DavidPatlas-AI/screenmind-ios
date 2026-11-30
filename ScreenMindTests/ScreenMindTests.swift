@@ -1256,4 +1256,138 @@ import UIKit
         XCTAssertEqual(groups.first?.map(\.id), ["a", "b", "c"])
         XCTAssertEqual(CaptureSequences.sequence(containing: "far", in: frames).count, 0)
     }
+
+    func testHumanTitlesForRecipesReceiptsPricesAndLinks() {
+        let now = Date(timeIntervalSince1970: 1_763_769_600)
+        let recipe = idea("recipe", title: "עבודהועסקים", text: "עוגת שמרים עם שוקולד\nמתכון\n40 דקות\nבצק שמרים רך עם מילוי שוקולד", reviewed: nil, at: now)
+        let recipeCard = MemoryReading.present(recipe)
+        XCTAssertEqual(recipeCard.title, "מתכון לעוגת שמרים עם שוקולד, 40 דקות")
+        XCTAssertEqual(recipeCard.category, "מתכונים")
+        XCTAssertEqual(recipeCard.meta, "40 דקות")
+        XCTAssertTrue(recipeCard.summary.contains("בצק"))
+        XCTAssertFalse(recipeCard.title.contains("עבודהועסקים"))
+        XCTAssertEqual(recipeCard.understanding.shownContent, .recipe)
+        XCTAssertLessThan(recipeCard.understanding.content?.confidence ?? 1, 1)
+        XCTAssertEqual(recipeCard.understanding.suggestedIntent?.kind, .recipe)
+
+        let receipt = idea("receipt", title: "6Guillermo 035", text: "GUILLERMO\nתל אביב\nקבלה\nפריט 6.00\nסה״כ 13.00 ₪", reviewed: nil, at: now)
+        let receiptCard = MemoryReading.present(receipt)
+        XCTAssertEqual(receiptCard.category, "קבלות")
+        XCTAssertTrue(receiptCard.title.contains("Guillermo"), receiptCard.title)
+        XCTAssertTrue(receiptCard.title.contains("13 ₪"), receiptCard.title)
+        XCTAssertFalse(receiptCard.title.contains("035"))
+        let price = receiptCard.understanding.facts.first { $0.kind == .price }
+        XCTAssertEqual(price?.value, "13")
+        XCTAssertEqual(price?.extra?["currency"], "ILS")
+        XCTAssertEqual(receiptCard.understanding.intents.first?.kind, .receipt)
+        XCTAssertGreaterThan(receiptCard.understanding.intents.count, 1)
+        XCTAssertTrue(receiptCard.understanding.intents.allSatisfy { $0.confidence < 1 })
+        let confidences = receiptCard.understanding.intents.map(\.confidence)
+        XCTAssertEqual(confidences, confidences.sorted(by: >))
+
+        let link = idea("link", title: "https://github.com/example/my-app/issues/7", text: "איך לבנות אפליקציה\nhttps://github.com/example/my-app/issues/7", reviewed: nil, at: now)
+        let linkCard = MemoryReading.present(link)
+        XCTAssertEqual(linkCard.category, "קישורים")
+        XCTAssertEqual(linkCard.title, "איך לבנות אפליקציה")
+        XCTAssertFalse(linkCard.title.contains("https://"))
+        XCTAssertEqual(linkCard.understanding.relation?.value.projectID, "github:example/my-app")
+
+        let product = idea("shoes", title: "גולמי", text: "נעלי ריצה\nמחיר 349 ₪\nמשלוח חינם", reviewed: nil, at: now)
+        let productCard = MemoryReading.present(product)
+        XCTAssertEqual(productCard.category, "קניות")
+        XCTAssertEqual(productCard.title, "נעלי ריצה, 349 ₪")
+    }
+
+    func testUncategorizedItemsAreNotFiledInAJunkDrawer() {
+        let now = Date(timeIntervalSince1970: 1_763_769_600)
+        let junk = idea("junk", title: "6Guillermo 035", text: "%%%\n123\n••", reviewed: nil, at: now)
+        let card = MemoryReading.present(junk)
+        XCTAssertTrue(card.title.hasPrefix("צילום מסך"), card.title)
+        XCTAssertNil(card.category)
+        XCTAssertNotEqual(card.category ?? "", "רעיונות פתוחים")
+        XCTAssertNil(card.understanding.suggestedIntent)
+        XCTAssertTrue(MemoryReading.collectionKeys(junk).isEmpty)
+
+        var filed = idea("filed", title: "גולמי", text: "מתכון לפסטה\n20 דקות", reviewed: nil, at: now)
+        filed.collection = "הבית"
+        let keys = MemoryReading.collectionKeys(filed)
+        XCTAssertTrue(keys.contains("הבית"))
+        XCTAssertTrue(keys.contains("מתכונים"))
+        XCTAssertFalse(keys.contains("רעיונות פתוחים"))
+    }
+
+    func testCorrectionsOverrideSuggestionsAndStayBesideThem() throws {
+        let now = Date(timeIntervalSince1970: 1_763_769_600)
+        var capture = idea("learn", title: "גולמי", text: "מתכון לעוגה\n30 דקות", reviewed: nil, at: now)
+        let before = MemoryReading.present(capture)
+        XCTAssertEqual(before.understanding.effectiveIntent, .recipe)
+        MemoryCorrections.setIntent(&capture, .quote, at: now)
+        let after = MemoryReading.present(capture)
+        XCTAssertEqual(after.understanding.intentOverride, .quote)
+        XCTAssertEqual(after.understanding.effectiveIntent, .quote)
+        XCTAssertNil(after.understanding.suggestedIntent)
+        XCTAssertTrue(after.understanding.intents.contains { $0.kind == .recipe })
+        let saved = try JSONDecoder().decode(Capture.self, from: JSONEncoder().encode(capture))
+        XCTAssertEqual(saved.understanding?.intentOverride, .quote)
+        XCTAssertEqual(MemoryReading.present(saved).understanding.effectiveIntent, .quote)
+
+        MemoryCorrections.setContent(&capture, nil, at: now)
+        XCTAssertNil(MemoryReading.present(capture).category)
+        MemoryCorrections.setAction(&capture, id: SuggestedAction.Kind.cookThis.rawValue, status: .dismissed, at: now)
+        XCTAssertFalse(TodayBoard.actions([capture]).contains { $0.action.kind == .cookThis })
+
+        let project = MemoryProject(id: "home", title: "הבית", itemIds: [capture.id])
+        let notebook = NotebookThread(id: "quotes", topic: "ציטוטים", itemIds: [capture.id])
+        XCTAssertEqual(try JSONDecoder().decode(MemoryProject.self, from: JSONEncoder().encode(project)).title, "הבית")
+        XCTAssertEqual(try JSONDecoder().decode(NotebookThread.self, from: JSONEncoder().encode(notebook)).topic, "ציטוטים")
+    }
+
+    func testLegacyCaptureDecodesWithoutUnderstandingFields() throws {
+        let capture = idea("legacy-read", title: "כותרת", text: "תוכן", at: Date(timeIntervalSince1970: 1_700_000_000))
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(capture)) as? [String: Any])
+        for key in ["understanding", "summary", "projectID", "relatedItemIDs", "origin", "lastResurfacedAt"] {
+            object.removeValue(forKey: key)
+        }
+        let decoded = try JSONDecoder().decode(Capture.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(decoded.understanding)
+        XCTAssertNil(decoded.summary)
+        XCTAssertNil(decoded.projectID)
+        XCTAssertEqual(decoded.itemOrigin, .screenshot)
+        XCTAssertEqual(decoded.title, "כותרת")
+        XCTAssertEqual(decoded.linkedItemIDs, [])
+    }
+
+    func testInsightAndAskUseRealCategories() {
+        let now = Date(timeIntervalSince1970: 1_763_769_600)
+        var captures: [Capture] = []
+        for index in 0..<12 {
+            let chocolate = index < 3
+            var text = "מתכון לעוגה \(index)\n40 דקות"
+            if chocolate { text += "\nשוקולד" }
+            captures.append(idea("cake-\(index)", title: "גולמי \(index)", text: text, reviewed: nil, at: now.addingTimeInterval(Double(index))))
+        }
+        let insight = MemoryInsights.make(from: captures)
+        XCTAssertEqual(insight?.message, "יש לך 12 מתכונים, 3 עם שוקולד")
+        XCTAssertEqual(insight?.keyword, "שוקולד")
+        let answer = MemoryAsk.answer(question: "מה יש לי עם שוקולד?", captures: captures, now: now, calendar: Calendar(identifier: .gregorian))
+        XCTAssertEqual(answer.ids.count, 3)
+        XCTAssertEqual(answer.sentence, "מצאתי 3 מתכונים עם שוקולד, מתוך 12 המתכונים שלך.")
+        XCTAssertEqual(answer.suggestion, "לבנות רשימת קניות?")
+        XCTAssertTrue(MemoryAsk.suggestions(for: captures).contains("מה יש לי עם שוקולד?"))
+        XCTAssertEqual(MemoryAsk.answer(question: "מילת סתר ייחודית", captures: captures).sentence, "לא מצאתי צילום שמתאים לשאלה.")
+    }
+
+    func testTodaySurfacesForgottenItemsAndOptionalActions() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = idea("old", title: "מנורה", text: "אור", at: now.addingTimeInterval(-40 * 24 * 60 * 60))
+        let recent = idea("new", title: "שולחן", text: "עץ", at: now)
+        XCTAssertEqual(TodayBoard.forgotten([recent, old], now: now).map(\.id), ["old"])
+        var seen = old
+        seen.viewedAt = now
+        XCTAssertTrue(TodayBoard.forgotten([seen], now: now).isEmpty)
+        let recipe = idea("cook", title: "גולמי", text: "מתכון למרק\n25 דקות", reviewed: nil, at: now)
+        XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.kind, .cookThis)
+        XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.destination, .inApp)
+        XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.status, .suggested)
+    }
 }

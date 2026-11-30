@@ -77,6 +77,7 @@ enum UITestLaunch {
             samples.append(Sample(title: name, text: name))
         }
         samples.append(Sample(title: "בלי טקסט", text: ""))
+        samples.append(Sample(title: "עוגת שוקולד", text: "מתכון לעוגת שמרים עם שוקולד\n40 דקות\nבצק שמרים ומלית שוקולד"))
         for (index, sample) in samples.enumerated() {
             let saved = try vault.save(data: png(index: index), name: "seed-\(index).png", photoIdentifier: nil, source: "uitest")
             try vault.update(saved.id) { capture in
@@ -109,13 +110,15 @@ enum UITestLaunch {
     }
 
     private static func png(index: Int) -> Data {
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32))
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 280, height: 200))
         return renderer.pngData { context in
-            let tone = CGFloat(index % 12) / 12
-            UIColor(red: 0.2 + tone * 0.5, green: 0.34, blue: 0.28, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
-            UIColor.black.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 4, height: CGFloat(index + 1)))
+            let tone = CGFloat(index % 6) / 6
+            UIColor(red: 0.93, green: 0.90 - tone * 0.08, blue: 0.82, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 280, height: 200))
+            UIColor(red: 0.42 + tone * 0.25, green: 0.26, blue: 0.16, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 70, y: 36, width: 140, height: 108))
+            UIColor.white.withAlphaComponent(0.35).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: CGFloat(12 + index % 20)))
         }
     }
     #endif

@@ -46,7 +46,7 @@ struct NativeReviewView: View {
                     }
                     ProgressView(value: Double(session.resolvedCount), total: Double(max(1, session.ids.count)))
                         .tint(NativeTheme.accent)
-                    Text("מה חשוב לזכור? תקן אם צריך, ובחר למה שמרת את זה לפני שממשיכים.")
+                    Text("אפשר לעבור לצילום הבא. אין חובה לבחור כוונה או לשמור.")
                         .font(.caption).foregroundStyle(.secondary)
                 }.padding(18).background(NativeTheme.surface).animation(.snappy, value: session.resolvedCount)
                 if library.capture(id) != nil {

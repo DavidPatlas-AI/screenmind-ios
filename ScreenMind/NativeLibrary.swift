@@ -210,6 +210,10 @@ struct ImportReport: Identifiable, Sendable {
                 if !overwrite || current.reviewedAt == nil || placeholder {
                     current.title = result.title
                 }
+                if current.reviewedAt == nil {
+                    let card = MemoryReading.present(current)
+                    current.summary = card.summary.isEmpty ? nil : String(card.summary.prefix(280))
+                }
             }
             current.textStatus = result.text.isEmpty ? "noText" : (overwrite ? "reread" : "complete")
         }
