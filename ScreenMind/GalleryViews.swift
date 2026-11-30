@@ -81,6 +81,7 @@ struct MemoryGallery: View {
             }
             .padding(20)
         }
+        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
         .accessibilityIdentifier("home.gallery")
     }
@@ -348,6 +349,7 @@ struct AskMemoryView: View {
             .padding(20)
             .padding(.bottom, 12)
         }
+        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
@@ -483,6 +485,7 @@ struct CollectionsGalleryView: View {
             }
             .padding(20)
         }
+        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
     }
 
@@ -572,6 +575,7 @@ struct TodayMemoryView: View {
             }
             .padding(20)
         }
+        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
     }
 
