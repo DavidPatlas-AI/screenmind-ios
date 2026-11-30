@@ -44,6 +44,45 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertFalse(again.staticTexts["הזיכרון והאוספים"].exists)
     }
 
+    func testDesignReelShowsTheHeroAndTheTopicMap() {
+        let folder = URL(fileURLWithPath: "/tmp/screenmind-shots", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let clip = folder.appendingPathComponent("design-motion.mp4")
+        try? FileManager.default.removeItem(at: clip)
+        let recorder = Process()
+        recorder.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+        recorder.arguments = ["simctl", "io", "booted", "recordVideo", "--codec", "h264", "--force", clip.path]
+        recorder.standardOutput = FileHandle.nullDevice
+        recorder.standardError = FileHandle.nullDevice
+        try? recorder.run()
+        defer {
+            guard recorder.isRunning else { return }
+            recorder.interrupt()
+            let deadline = Date().addingTimeInterval(4)
+            while recorder.isRunning && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            if recorder.isRunning { recorder.terminate() }
+        }
+
+        let app = launch(["-UITestSeed"])
+        let source = app.buttons["שולחן אלון"]
+        XCTAssertTrue(source.waitForExistence(timeout: 8))
+        source.tap()
+        XCTAssertTrue(app.buttons["הצג טקסט"].waitForExistence(timeout: 5))
+        app.buttons["עוד"].tap()
+        if app.buttons["סגור"].waitForExistence(timeout: 3) {
+            app.buttons["סגור"].tap()
+        }
+        app.tabBars.buttons["המוח"].tap()
+        let enter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "היכנס לנושא")).firstMatch
+        XCTAssertTrue(enter.waitForExistence(timeout: 6))
+        snap("26-brain-constellation")
+        let topic = enter.label.replacingOccurrences(of: "היכנס לנושא ", with: "")
+        enter.tap()
+        XCTAssertTrue(app.navigationBars[topic].waitForExistence(timeout: 6))
+    }
+
     func testFreshLaunchShowsHebrewTabsAndAnEmptyLibrary() {
         let app = launch(["-UITestReset"])
         XCTAssertTrue(app.tabBars.buttons["הזיכרון"].waitForExistence(timeout: 8))

@@ -5,8 +5,11 @@ struct MemoryGallery: View {
     @Binding var filter: String?
     @Binding var keyword: String?
     @State private var showCleanupOptions = false
+    @State private var openedID: String?
+    @State private var opens = 0
+    var hero: Namespace.ID
     let onSearch: () -> Void
-    let onOpen: (Capture) -> Void
+    let onAsk: (String) -> Void
     let onScan: () -> Void
     let onScanAll: () -> Void
 
@@ -58,11 +61,13 @@ struct MemoryGallery: View {
                         ContentUnavailableView("אין צילומים בנושא הזה.", systemImage: "photo.on.rectangle.angled")
                     } else {
                         Text("אחרונים").font(.title3.bold()).foregroundStyle(NativeTheme.ink)
-                        MemoryPoster(capture: visible[0]) { onOpen(visible[0]) }
+                        MemoryPoster(capture: visible[0], hero: hero) { openCapture(visible[0].id) }
+                            .riseIn(index: 0)
                         if visible.count > 1 {
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                                ForEach(Array(visible.dropFirst())) { capture in
-                                    MemoryTile(capture: capture) { onOpen(capture) }
+                                ForEach(Array(visible.dropFirst().enumerated()), id: \.element.id) { index, capture in
+                                    MemoryTile(capture: capture) { openCapture(capture.id) }
+                                        .riseIn(index: index + 1)
                                 }
                             }
                         }
@@ -83,18 +88,27 @@ struct MemoryGallery: View {
         }
         .background(NativeTheme.canvas)
         .accessibilityIdentifier("home.gallery")
+        .navigationDestination(item: $openedID) { id in
+            CaptureDetail(id: id, hero: id == visible.first?.id ? hero : nil, onAsk: { question in
+                openedID = nil
+                onAsk(question)
+            })
+        }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: opens)
+    }
+
+    private func openCapture(_ id: String) {
+        opens += 1
+        withAnimation(.spring(response: 0.46, dampingFraction: 0.84)) { openedID = id }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(library.active.count) צילומים")
+            CountLine(value: library.active.count, suffix: "צילומים")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(NativeTheme.accent)
-            Text("הזיכרון")
-                .font(.system(size: 40, weight: .bold))
-                .foregroundStyle(NativeTheme.ink)
+            ScreenTitle(text: "הזיכרון")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
     }
 
@@ -107,9 +121,10 @@ struct MemoryGallery: View {
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .depthCard(radius: 16)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DepthPressStyle())
         .accessibilityIdentifier("home.memoryChat")
         .accessibilityLabel("חפש או שאל את הזיכרון")
     }
@@ -148,21 +163,26 @@ struct MemoryGallery: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 Text("המוח הבחין").font(.caption.weight(.semibold)).foregroundStyle(NativeTheme.accent)
-                Text(insight.message).font(.title3.weight(.semibold)).foregroundStyle(NativeTheme.ink)
+                InsightLine(message: insight.message)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(NativeTheme.ink)
                     .multilineTextAlignment(.leading)
                 Text("הצג אותם").font(.subheadline.weight(.semibold)).foregroundStyle(NativeTheme.accent)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(NativeTheme.mint, in: RoundedRectangle(cornerRadius: 22))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(NativeTheme.mint.opacity(0.72), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .depthCard(radius: 22)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DepthPressStyle())
         .accessibilityLabel(insight.message)
     }
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
+            BloomEmpty(symbol: "photo.on.rectangle.angled")
             ContentUnavailableView {
                 Label("מתחילים בכמה צילומים.", systemImage: "photo.on.rectangle.angled")
             }             description: {
@@ -201,6 +221,7 @@ struct MemoryGallery: View {
 struct MemoryPoster: View {
     @EnvironmentObject private var library: NativeLibrary
     let capture: Capture
+    var hero: Namespace.ID? = nil
     let action: () -> Void
     private var card: MemoryCard { MemoryReading.present(capture) }
 
@@ -209,6 +230,7 @@ struct MemoryPoster: View {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     MemoryPhoto(capture: capture, height: 230)
+                        .modifier(ParallaxTilt())
                     LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 6) {
                         if let pill = pillText {
@@ -222,11 +244,13 @@ struct MemoryPoster: View {
                     }
                     .padding(16)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .depthCard(radius: 24)
+            .modifier(HeroMatch(namespace: hero, id: capture.id))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DepthPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
         .accessibilityAddTraits(.isButton)
@@ -256,9 +280,10 @@ struct MemoryTile: View {
                 }
             }
             .padding(10)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20))
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .depthCard(radius: 20)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DepthPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
         .accessibilityAddTraits(.isButton)
@@ -288,6 +313,7 @@ struct AskMemoryView: View {
     let open: (Capture) -> Void
     var draft: String
     var nonce: Int
+    var onOpenTopic: (String) -> Void
     @State private var question = ""
     @State private var turns: [AskTurn] = []
     @State private var note = ""
@@ -302,14 +328,16 @@ struct AskMemoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("המוח").font(.system(size: 40, weight: .bold)).foregroundStyle(NativeTheme.ink)
+                ScreenTitle(text: "המוח")
                 if library.active.isEmpty {
+                    BloomEmpty(symbol: "sparkles")
                     ContentUnavailableView {
                         Label("המוח מתמלא מצילומים.", systemImage: "sparkles")
                     } description: {
                         Text("אחרי הסריקה אפשר לשאול על מה שנשמר. החיפוש נשאר במכשיר.")
                     }
                 } else {
+                    TopicConstellation(topics: TopicStars.make(from: library.captures), onSelect: onOpenTopic)
                     ChipWrap(rtl: layoutDirection == .rightToLeft) {
                         ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
                             Button { ask(suggestion) } label: {
@@ -364,12 +392,14 @@ struct AskMemoryView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(NativeTheme.surface, in: Capsule())
+            .background(.regularMaterial, in: Capsule())
+            .depthCard(radius: 24)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
         .onAppear { consumeDraft() }
         .onChange(of: nonce) { _, _ in consumeDraft() }
+        .sensoryFeedback(.success, trigger: turns.count)
     }
 
     private func consumeDraft() {
@@ -409,9 +439,10 @@ private struct AskRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .depthCard(radius: 18)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DepthPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
         .accessibilityAddTraits(.isButton)
@@ -421,6 +452,8 @@ private struct AskRow: View {
 struct CollectionsGalleryView: View {
     @EnvironmentObject private var library: NativeLibrary
     let open: (Capture) -> Void
+    @Binding var focus: String?
+    @State private var route: String?
 
     private struct Topic: Identifiable {
         var name: String
@@ -445,19 +478,20 @@ struct CollectionsGalleryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("האוספים").font(.system(size: 40, weight: .bold)).foregroundStyle(NativeTheme.ink)
+                ScreenTitle(text: "האוספים")
                 Text("נושאים ופרויקטים שנבנים לבד. אין צורך לתייק.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 let projects = ProjectCluster.build(from: library.active)
                 if !projects.isEmpty {
                     Text("פרויקטים").font(.title3.bold())
-                    ForEach(projects) { cluster in
+                    ForEach(Array(projects.enumerated()), id: \.element.id) { index, cluster in
                         NavigationLink {
                             ProjectTimelineView(cluster: cluster, open: open)
                         } label: {
                             collectionRow(name: cluster.title, items: cluster.sources, caption: "פרויקט")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(DepthPressStyle())
+                        .riseIn(index: index)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(cluster.title)
                         .accessibilityAddTraits(.isButton)
@@ -468,13 +502,14 @@ struct CollectionsGalleryView: View {
                 }
                 if !topics.isEmpty {
                     Text("נושאים").font(.title3.bold())
-                    ForEach(topics) { topic in
+                    ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
                         NavigationLink {
                             TopicGallery(name: topic.name, items: topic.items, open: open)
                         } label: {
                             collectionRow(name: topic.name, items: topic.items, caption: "\(topic.items.count)")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(DepthPressStyle())
+                        .riseIn(index: index)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(topic.name)
                         .accessibilityAddTraits(.isButton)
@@ -484,6 +519,17 @@ struct CollectionsGalleryView: View {
             .padding(20)
         }
         .background(NativeTheme.canvas)
+        .navigationDestination(item: $route) { name in
+            TopicGallery(name: name, items: topics.first { $0.name == name }?.items ?? [], open: open)
+        }
+        .onAppear { promote() }
+        .onChange(of: focus) { _, _ in promote() }
+    }
+
+    private func promote() {
+        guard let name = focus else { return }
+        route = name
+        focus = nil
     }
 
     private func collectionRow(name: String, items: [Capture], caption: String) -> some View {
@@ -499,7 +545,8 @@ struct CollectionsGalleryView: View {
             Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20))
+        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .depthCard(radius: 20)
     }
 }
 
@@ -533,7 +580,7 @@ struct TodayMemoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("היום שלי").font(.system(size: 40, weight: .bold)).foregroundStyle(NativeTheme.ink)
+                ScreenTitle(text: "היום שלי")
                 Text("הצעות בלבד. אפשר לפתוח, או להתעלם.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if !library.cleanupSummary.isEmpty {
@@ -549,12 +596,15 @@ struct TodayMemoryView: View {
                 }
                 if !actions.isEmpty {
                     Text("אפשר לעשות").font(.title3.bold())
-                    ForEach(TodayBoard.groups(from: actions)) { group in
-                        if group.actions.count > 1 && group.actions.allSatisfy({ $0.action.kind == .cookThis }) {
-                            cookGroup(group)
-                        } else if let row = group.actions.first {
-                            actionCard(row.capture, row.action)
+                    ForEach(Array(TodayBoard.groups(from: actions).enumerated()), id: \.element.id) { index, group in
+                        Group {
+                            if group.actions.count > 1 && group.actions.allSatisfy({ $0.action.kind == .cookThis }) {
+                                cookGroup(group)
+                            } else if let row = group.actions.first {
+                                actionCard(row.capture, row.action)
+                            }
                         }
+                        .riseIn(index: index)
                     }
                 }
                 if !forgotten.isEmpty {
@@ -606,7 +656,8 @@ struct TodayMemoryView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .depthCard(radius: 18)
     }
 
     private func cookGroup(_ group: TodayGroup) -> some View {
@@ -642,7 +693,9 @@ struct TodayMemoryView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .depthCard(radius: 18)
+        .sensoryFeedback(.impact(weight: .light), trigger: note)
     }
 }
 

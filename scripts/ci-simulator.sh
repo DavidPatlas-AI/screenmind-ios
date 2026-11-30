@@ -75,6 +75,7 @@ STATUS=${PIPESTATUS[0]}
 set -e
 if [ -d /tmp/screenmind-shots ]; then
   cp -f /tmp/screenmind-shots/*.png ci-results/screenshots/ 2>/dev/null || true
+  cp -f /tmp/screenmind-shots/*.mp4 ci-results/screenshots/ 2>/dev/null || true
 fi
 python3 scripts/export-screenshots.py ci-results || true
 # Preserve raw benchmark lines; timings are simulator observations, not device guarantees.

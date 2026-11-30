@@ -1400,6 +1400,19 @@ import UIKit
         XCTAssertEqual(TodayBoard.groups(from: TodayBoard.actions([recipe]))[0].actions.count, 1)
     }
 
+    func testTopicStarsAreRealTopicsOrderedByCount() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let home = idea("h", title: "שולחן", text: "מידות", collection: "הבית", at: now)
+        let lamp = idea("h2", title: "מנורה", text: "אור", collection: "הבית", at: now)
+        let recipe = idea("r", title: "פסטה", text: "מתכון פסטה", at: now)
+        let stars = TopicStars.make(from: [home, lamp, recipe])
+        XCTAssertEqual(stars.first?.name, "הבית")
+        XCTAssertEqual(stars.first?.count, 2)
+        XCTAssertTrue(stars.contains { $0.name == "מתכונים" && $0.count == 1 })
+        let many = (0..<40).map { idea("t\($0)", title: "נושא", text: "מידות", collection: "אוסף \($0)", at: now) }
+        XCTAssertEqual(TopicStars.make(from: many).count, TopicStars.limit)
+    }
+
     func testEverydayScreenshotsGetARealCategoryAndALargeLibraryStaysOutOfTheJunkDrawer() {
         let now = Date(timeIntervalSince1970: 1_763_769_600)
         let receipt = idea("heb-receipt", title: "גולמי", text: "סופר יודה\nקבלה\nחלב\nסה״כ 42.90 ₪", reviewed: nil, at: now)

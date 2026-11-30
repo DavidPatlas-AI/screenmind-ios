@@ -4,6 +4,7 @@ struct CaptureDetail: View {
     @EnvironmentObject private var library: NativeLibrary
     @Environment(\.dismiss) private var dismiss
     let id: String
+    var hero: Namespace.ID? = nil
     var onApproved: (() -> Void)? = nil
     var onArchived: (() -> Void)? = nil
     var onAsk: ((String) -> Void)? = nil
@@ -31,7 +32,10 @@ struct CaptureDetail: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 280)
                             .clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 24))
+                            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .modifier(ParallaxTilt())
+                            .modifier(HeroMatch(namespace: hero, id: shownID))
+                            .depthCard(radius: 24)
                             .accessibilityLabel("הצילום")
                         }
                         .buttonStyle(.plain)
@@ -103,6 +107,7 @@ struct CaptureDetail: View {
                         } label: {
                             Label(capture.isFavorite ? "הסר ממועדפים" : "הוסף למועדפים", systemImage: capture.isFavorite ? "star.fill" : "star")
                         }
+                        .sensoryFeedback(.impact(weight: .light), trigger: capture.isFavorite)
                     }
                     ToolbarItem(placement: .topBarLeading) {
                         Menu {

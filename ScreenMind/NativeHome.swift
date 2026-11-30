@@ -17,22 +17,33 @@ struct NativeHome: View {
     @State private var galleryKeyword: String?
     @State private var askDraft = ""
     @State private var askNonce = 0
+    @State private var brainTopic: String?
+    @Namespace private var hero
     var body: some View {
         TabView(selection: $tab) {
-            tabPage { gallery.toolbar { toolbar } }
+            tabPage(tag: 0) { gallery.toolbar { toolbar } }
                 .tabItem { Label("הזיכרון", systemImage: "house") }.tag(0)
-            tabPage {
-                CollectionsGalleryView(open: { selected = $0 }).toolbar { toolbar }
+            tabPage(tag: 1) {
+                CollectionsGalleryView(open: { selected = $0 }, focus: $brainTopic).toolbar { toolbar }
             }.tabItem { Label("האוספים", systemImage: "square.grid.2x2") }.tag(1)
-            tabPage {
-                AskMemoryView(open: { selected = $0 }, draft: askDraft, nonce: askNonce).toolbar { toolbar }
+            tabPage(tag: 2) {
+                AskMemoryView(
+                    open: { selected = $0 },
+                    draft: askDraft,
+                    nonce: askNonce,
+                    onOpenTopic: { name in
+                        brainTopic = name
+                        tab = 1
+                    }
+                ).toolbar { toolbar }
             }.tabItem { Label("המוח", systemImage: "sparkles") }.tag(2)
-            tabPage {
+            tabPage(tag: 3) {
                 TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
             }.tabItem { Label("היום שלי", systemImage: "sun.max") }.tag(3)
         }
-        .toolbarBackground(NativeTheme.canvas, for: .tabBar)
+        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .sensoryFeedback(.selection, trigger: tab)
         .overlay { FirstRunTour() }
         .privacySensitive()
         .overlay {
@@ -132,11 +143,12 @@ struct NativeHome: View {
 
     /// The bars sit on each screen inside the stack, so a push keeps them and the
     /// content can scroll clear. On the `TabView` they would cover the tab bar.
-    private func tabPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func tabPage<Content: View>(tag: Int, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack { content().screenMindBars() }
             .background(NativeTheme.canvas)
             .padding(.bottom, 28)
             .background(NativeTheme.canvas)
+            .modifier(TabSettle(active: tab == tag))
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -155,8 +167,13 @@ struct NativeHome: View {
         MemoryGallery(
             filter: $galleryFilter,
             keyword: $galleryKeyword,
+            hero: hero,
             onSearch: { tab = 2 },
-            onOpen: { selected = $0 },
+            onAsk: { question in
+                askDraft = question
+                askNonce += 1
+                tab = 2
+            },
             onScan: { scanPrompt = .short },
             onScanAll: { scanPrompt = .album }
         )
@@ -244,7 +261,9 @@ struct ScanProgressBar: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .modifier(ScanShimmer())
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 16)
             } else if library.busy && !library.progress.isEmpty {
                 HStack(spacing: 10) {
@@ -306,8 +325,10 @@ struct FirstRunTour: View {
                     .padding(.top, 4)
                 }
                 .padding(22)
-                .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .depthCard(radius: 28)
                 .padding(.horizontal, 24)
+                .sensoryFeedback(.selection, trigger: step)
             }
         }
     }

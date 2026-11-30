@@ -41,7 +41,8 @@
     "ScreenMind/CaptureInsights.swift",
     "ScreenMind/UITestLaunch.swift",
     "ScreenMind/MemoryUnderstanding.swift",
-    "ScreenMind/GalleryViews.swift"
+    "ScreenMind/GalleryViews.swift",
+    "ScreenMind/DesignMotion.swift"
   ],
   "shareFiles": [
     "Shared/Capture.swift",
