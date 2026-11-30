@@ -54,12 +54,11 @@ struct CaptureDetail: View {
                                 Image(systemName: "chevron.down")
                                     .rotationEffect(.degrees(showText ? 180 : 0))
                                     .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
                             }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("הצג טקסט")
-                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("showSavedText")
                         if showText {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(capture.text.isEmpty ? "אין טקסט מזוהה." : capture.text)
@@ -68,7 +67,7 @@ struct CaptureDetail: View {
                                 Text(recognitionNote(capture)).font(.caption).foregroundStyle(.secondary)
                                 Button("זהה טקסט מחדש") { Task { await library.rerecognize(shownID) } }
                                     .disabled(library.busy)
-                                    .accessibilityLabel("זהה טקסט מחדש")
+                                    .accessibilityIdentifier("rereadText")
                                 if library.busy && !library.progress.isEmpty {
                                     HStack(spacing: 8) { ProgressView(); Text(library.progress).font(.subheadline) }
                                 }

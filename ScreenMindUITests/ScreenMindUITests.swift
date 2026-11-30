@@ -53,12 +53,13 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(source.waitForExistence(timeout: 8))
         snap("20-home-gallery")
         source.tap()
-        let reveal = app.buttons["הצג טקסט"]
+        let reveal = app.buttons["showSavedText"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["הצג טקסט"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["מה רצית לעשות עם זה?"].exists)
         XCTAssertFalse(app.buttons["בדקתי. שמור את זה."].exists)
         reveal.tap()
-        let reread = app.buttons["זהה טקסט מחדש"]
+        let reread = app.buttons["rereadText"]
         XCTAssertTrue(reread.waitForExistence(timeout: 5))
         for _ in 0..<4 {
             if reread.isHittable { break }
