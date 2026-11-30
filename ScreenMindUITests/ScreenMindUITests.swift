@@ -26,6 +26,24 @@ final class ScreenMindUITests: XCTestCase {
         try? shot.pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
+    func testFirstRunTourExplainsFourTabsAndStaysDismissed() {
+        let app = launch(["-UITestReset", "-UITestTour"])
+        XCTAssertTrue(app.staticTexts["הזיכרון והאוספים"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["דלג"].isHittable)
+        snap("24-tour-step-1")
+        app.buttons["הבא"].tap()
+        XCTAssertTrue(app.staticTexts["המוח והיום שלי"].waitForExistence(timeout: 5))
+        snap("25-tour-step-2")
+        app.buttons["בואו נתחיל"].tap()
+        XCTAssertTrue(app.staticTexts["מתחילים בכמה צילומים."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["המוח והיום שלי"].exists)
+        app.terminate()
+
+        let again = launch([])
+        XCTAssertTrue(again.staticTexts["מתחילים בכמה צילומים."].waitForExistence(timeout: 8))
+        XCTAssertFalse(again.staticTexts["הזיכרון והאוספים"].exists)
+    }
+
     func testFreshLaunchShowsHebrewTabsAndAnEmptyLibrary() {
         let app = launch(["-UITestReset"])
         XCTAssertTrue(app.tabBars.buttons["הזיכרון"].waitForExistence(timeout: 8))

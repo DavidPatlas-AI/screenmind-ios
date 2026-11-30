@@ -67,6 +67,7 @@ struct ImportReport: Identifiable, Sendable {
     var recognizedCount: Int { active.filter { $0.textStatus == "complete" || $0.textStatus == "reread" }.count }
 
     init() {
+        FirstRunTourStore.applyLaunchArguments()
         thumbnails.countLimit = 60
         thumbnails.totalCostLimit = 32 * 1024 * 1024
         do {

@@ -81,7 +81,6 @@ struct MemoryGallery: View {
             }
             .padding(20)
         }
-        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
         .accessibilityIdentifier("home.gallery")
     }
@@ -285,6 +284,7 @@ struct MemoryPhoto: View {
 
 struct AskMemoryView: View {
     @EnvironmentObject private var library: NativeLibrary
+    @Environment(\.layoutDirection) private var layoutDirection
     let open: (Capture) -> Void
     var draft: String
     var nonce: Int
@@ -310,17 +310,16 @@ struct AskMemoryView: View {
                         Text("אחרי הסריקה אפשר לשאול על מה שנשמר. החיפוש נשאר במכשיר.")
                     }
                 } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
-                                Button { ask(suggestion) } label: {
-                                    Text(suggestion).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(NativeTheme.accent)
+                    ChipWrap(rtl: layoutDirection == .rightToLeft) {
+                        ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
+                            Button { ask(suggestion) } label: {
+                                Text(suggestion).lineLimit(2).multilineTextAlignment(.center)
                             }
+                            .buttonStyle(.bordered)
+                            .tint(NativeTheme.accent)
                         }
                     }
+                    .padding(.vertical, 2)
                     ForEach(turns) { turn in
                         Text(turn.question)
                             .padding(.horizontal, 14).padding(.vertical, 10)
@@ -349,7 +348,6 @@ struct AskMemoryView: View {
             .padding(20)
             .padding(.bottom, 12)
         }
-        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
@@ -485,7 +483,6 @@ struct CollectionsGalleryView: View {
             }
             .padding(20)
         }
-        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
     }
 
@@ -552,8 +549,12 @@ struct TodayMemoryView: View {
                 }
                 if !actions.isEmpty {
                     Text("אפשר לעשות").font(.title3.bold())
-                    ForEach(actions) { row in
-                        actionCard(row.capture, row.action)
+                    ForEach(TodayBoard.groups(from: actions)) { group in
+                        if group.actions.count > 1 && group.actions.allSatisfy({ $0.action.kind == .cookThis }) {
+                            cookGroup(group)
+                        } else if let row = group.actions.first {
+                            actionCard(row.capture, row.action)
+                        }
                     }
                 }
                 if !forgotten.isEmpty {
@@ -575,7 +576,6 @@ struct TodayMemoryView: View {
             }
             .padding(20)
         }
-        .contentMargins(.bottom, 72, for: .scrollContent)
         .background(NativeTheme.canvas)
     }
 
@@ -607,5 +607,97 @@ struct TodayMemoryView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func cookGroup(_ group: TodayGroup) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(group.title).font(.headline).foregroundStyle(NativeTheme.ink)
+            Text("\(group.actions.count) מתכונים").font(.subheadline).foregroundStyle(.secondary)
+            ForEach(group.actions) { row in
+                Button { open(row.capture) } label: {
+                    Text(MemoryReading.present(row.capture).title)
+                        .font(.subheadline)
+                        .foregroundStyle(NativeTheme.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
+            HStack {
+                Button("לא עכשיו") {
+                    for row in group.actions {
+                        library.update(row.capture.id) { MemoryCorrections.setAction(&$0, id: row.action.id, status: .dismissed) }
+                    }
+                }
+                .buttonStyle(.bordered)
+                Button("שמור להמשך") {
+                    for row in group.actions {
+                        library.update(row.capture.id) { MemoryCorrections.setAction(&$0, id: row.action.id, status: .accepted) }
+                    }
+                    note = "נשמר להמשך. בלי לצאת מהאפליקציה."
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .font(.subheadline)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+/// Suggestion chips wrap onto the next line, starting from the trailing edge in Hebrew,
+/// so the first chip is never cut in half.
+private struct ChipWrap: Layout {
+    var spacing: CGFloat = 8
+    var rtl: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 10_000
+        let lines = rows(maxWidth: width, subviews: subviews)
+        let height = lines.reduce(CGFloat(0)) { $0 + ($1.map { $0.1.height }.max() ?? 0) }
+            + spacing * CGFloat(max(0, lines.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in rows(maxWidth: bounds.width, subviews: subviews) {
+            let rowHeight = line.map { $0.1.height }.max() ?? 0
+            var x = rtl ? bounds.maxX : bounds.minX
+            for (index, size) in line {
+                if rtl { x -= size.width }
+                subviews[index].place(
+                    at: CGPoint(x: x, y: y),
+                    anchor: .topLeading,
+                    proposal: ProposedViewSize(width: size.width, height: size.height)
+                )
+                x += rtl ? -spacing : size.width + spacing
+            }
+            y += rowHeight + spacing
+        }
+    }
+
+    private func rows(maxWidth: CGFloat, subviews: Subviews) -> [[(Int, CGSize)]] {
+        var lines: [[(Int, CGSize)]] = []
+        var current: [(Int, CGSize)] = []
+        var used: CGFloat = 0
+        for index in subviews.indices {
+            let ideal = subviews[index].sizeThatFits(.unspecified)
+            let size = ideal.width > maxWidth
+                ? subviews[index].sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
+                : ideal
+            let next = current.isEmpty ? size.width : used + spacing + size.width
+            if !current.isEmpty, next > maxWidth + 0.5 {
+                lines.append(current)
+                current = [(index, size)]
+                used = size.width
+            } else {
+                current.append((index, size))
+                used = next
+            }
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines
     }
 }

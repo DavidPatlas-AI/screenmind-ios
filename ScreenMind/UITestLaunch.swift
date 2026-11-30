@@ -2,6 +2,23 @@ import SwiftUI
 import UIKit
 
 // Launch arguments used only by ScreenMindUITests. A normal launch ignores them.
+enum FirstRunTourStore {
+    static let key = "screenmind.firstRunTour.v1"
+
+    /// UI tests that are not about the tour mark it seen before the first frame.
+    /// `-UITestTour` forces it open on an otherwise reset launch.
+    static func applyLaunchArguments() {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-UITestTour") {
+            UserDefaults.standard.set(false, forKey: key)
+        } else if arguments.contains("-UITestSeed") || arguments.contains("-UITestReset") {
+            UserDefaults.standard.set(true, forKey: key)
+        }
+        #endif
+    }
+}
+
 enum UITestLaunch {
     static var colorScheme: ColorScheme? {
         #if DEBUG

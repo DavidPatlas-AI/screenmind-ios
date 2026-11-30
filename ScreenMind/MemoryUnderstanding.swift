@@ -400,8 +400,7 @@ enum FactExtractor {
     private static func displayNumber(_ raw: String) -> String {
         let normalized = raw.replacingOccurrences(of: ",", with: ".")
         guard let number = Double(normalized) else { return raw }
-        if number.rounded() == number { return String(Int(number)) }
-        return String(format: "%g", number)
+        return String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), number)
     }
 }
 
@@ -764,6 +763,12 @@ struct TodayAction: Identifiable, Equatable, Sendable {
     var id: String { capture.id + ":" + action.id }
 }
 
+struct TodayGroup: Identifiable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var actions: [TodayAction]
+}
+
 enum TodayBoard {
     static let forgottenAfter: TimeInterval = 21 * 24 * 60 * 60
 
@@ -789,6 +794,18 @@ enum TodayBoard {
             }
         }
         return rows
+    }
+
+    /// Repeated cook suggestions are one card. Every other suggestion stays on its own.
+    static func groups(from rows: [TodayAction]) -> [TodayGroup] {
+        let cook = rows.filter { $0.action.kind == .cookThis }
+        let rest = rows.filter { $0.action.kind != .cookThis }
+        var result: [TodayGroup] = []
+        if !cook.isEmpty {
+            result.append(TodayGroup(id: SuggestedAction.Kind.cookThis.rawValue, title: "לבשל את זה?", actions: cook))
+        }
+        result.append(contentsOf: rest.map { TodayGroup(id: $0.id, title: $0.action.title, actions: [$0]) })
+        return result
     }
 }
 

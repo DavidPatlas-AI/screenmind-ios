@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 @main struct ScreenMindApp: App {
+    init() { FirstRunTourStore.applyLaunchArguments() }
     @StateObject private var library = NativeLibrary()
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {

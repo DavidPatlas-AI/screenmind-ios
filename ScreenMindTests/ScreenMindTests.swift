@@ -1274,10 +1274,10 @@ import UIKit
         let receiptCard = MemoryReading.present(receipt)
         XCTAssertEqual(receiptCard.category, "קבלות")
         XCTAssertTrue(receiptCard.title.contains("Guillermo"), receiptCard.title)
-        XCTAssertTrue(receiptCard.title.contains("13 ₪"), receiptCard.title)
+        XCTAssertTrue(receiptCard.title.contains("13.00 ₪"), receiptCard.title)
         XCTAssertFalse(receiptCard.title.contains("035"))
         let price = receiptCard.understanding.facts.first { $0.kind == .price }
-        XCTAssertEqual(price?.value, "13")
+        XCTAssertEqual(price?.value, "13.00")
         XCTAssertEqual(price?.extra?["currency"], "ILS")
         XCTAssertEqual(receiptCard.understanding.intents.first?.kind, .receipt)
         XCTAssertGreaterThan(receiptCard.understanding.intents.count, 1)
@@ -1295,7 +1295,7 @@ import UIKit
         let product = idea("shoes", title: "גולמי", text: "נעלי ריצה\nמחיר 349 ₪\nמשלוח חינם", reviewed: nil, at: now)
         let productCard = MemoryReading.present(product)
         XCTAssertEqual(productCard.category, "קניות")
-        XCTAssertEqual(productCard.title, "נעלי ריצה, 349 ₪")
+        XCTAssertEqual(productCard.title, "נעלי ריצה, 349.00 ₪")
     }
 
     func testUncategorizedItemsAreNotFiledInAJunkDrawer() {
@@ -1389,6 +1389,15 @@ import UIKit
         XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.kind, .cookThis)
         XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.destination, .inApp)
         XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.status, .suggested)
+        let several = (0..<3).map { index in
+            idea("cook-\(index)", title: "גולמי", text: "מתכון לעוגה \(index)\n20 דקות", reviewed: nil, at: now)
+        }
+        let grouped = TodayBoard.groups(from: TodayBoard.actions(several))
+        XCTAssertEqual(grouped.count, 1)
+        XCTAssertEqual(grouped[0].title, "לבשל את זה?")
+        XCTAssertEqual(grouped[0].actions.count, 3)
+        XCTAssertEqual(TodayBoard.groups(from: TodayBoard.actions([recipe])).count, 1)
+        XCTAssertEqual(TodayBoard.groups(from: TodayBoard.actions([recipe]))[0].actions.count, 1)
     }
 
     func testEverydayScreenshotsGetARealCategoryAndALargeLibraryStaysOutOfTheJunkDrawer() {
@@ -1397,13 +1406,13 @@ import UIKit
         let receiptCard = MemoryReading.present(receipt)
         XCTAssertEqual(receiptCard.category, "קבלות")
         XCTAssertTrue(receiptCard.title.contains("סופר יודה"), receiptCard.title)
-        XCTAssertTrue(receiptCard.title.contains("₪"), receiptCard.title)
+        XCTAssertTrue(receiptCard.title.contains("42.90 ₪"), receiptCard.title)
         XCTAssertFalse(receiptCard.title.contains("גולמי"))
 
         let listing = idea("flat", title: "גולמי", text: "דירת 3 חדרים להשכרה\nרחוב הרצל 12\n6500 ₪", reviewed: nil, at: now)
         let listingCard = MemoryReading.present(listing)
         XCTAssertEqual(listingCard.category, "דירות")
-        XCTAssertEqual(listingCard.title, "דירת 3 חדרים, 6500 ₪")
+        XCTAssertEqual(listingCard.title, "דירת 3 חדרים, 6500.00 ₪")
         XCTAssertTrue(listingCard.understanding.facts.contains { $0.kind == .address })
         XCTAssertFalse(MemoryReading.collectionKeys(listing).contains("רעיונות פתוחים"))
 

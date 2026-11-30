@@ -33,6 +33,7 @@ struct NativeHome: View {
         }
         .toolbarBackground(NativeTheme.canvas, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .overlay { FirstRunTour() }
         .privacySensitive()
         .overlay {
             if scenePhase != .active {
@@ -131,8 +132,12 @@ struct NativeHome: View {
 
     /// The bars sit on each screen inside the stack, so a push keeps them and the
     /// content can scroll clear. On the `TabView` they would cover the tab bar.
+    /// The floating tab bar draws over the page, so the resting edge sits above it.
     private func tabPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         NavigationStack { content().screenMindBars() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: 88).accessibilityHidden(true)
+            }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -258,5 +263,53 @@ struct ScanProgressBar: View {
         .animation(.snappy, value: library.busy)
         .animation(.snappy, value: library.progress)
         .animation(.snappy, value: library.albumScan.status)
+    }
+}
+
+/// Two steps, once. Skip or finish writes the same flag, so a later launch stays on the gallery.
+struct FirstRunTour: View {
+    @AppStorage(FirstRunTourStore.key) private var seen = false
+    @State private var step = 0
+
+    var body: some View {
+        if !seen {
+            ZStack {
+                Color.black.opacity(0.38).ignoresSafeArea()
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(step == 0 ? "1 מתוך 2" : "2 מתוך 2")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(NativeTheme.accent)
+                    Text(step == 0 ? "הזיכרון והאוספים" : "המוח והיום שלי")
+                        .font(.title2.bold())
+                        .foregroundStyle(NativeTheme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(step == 0
+                         ? "הזיכרון הוא הגלריה: כל צילום עם כותרת. האוספים מסדרים לפי נושא, בלי לתייק."
+                         : "המוח עונה ממה ששמרת, כאן במכשיר. היום שלי מציע פעולה, ואפשר לדלג.")
+                        .font(.body)
+                        .foregroundStyle(NativeTheme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 12) {
+                        Button("דלג") { seen = true }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("firstRun.skip")
+                        Spacer(minLength: 0)
+                        if step == 0 {
+                            Button("הבא") { step = 1 }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("firstRun.next")
+                        } else {
+                            Button("בואו נתחיל") { seen = true }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("firstRun.done")
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(22)
+                .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+                .padding(.horizontal, 24)
+            }
+        }
     }
 }
