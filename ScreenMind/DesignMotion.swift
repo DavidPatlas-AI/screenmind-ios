@@ -304,8 +304,7 @@ struct TopicConstellation: View {
                     TopicRing(topics: topics) { open($0) }
                 } else {
                     TopicScene(topics: topics, dark: scheme == .dark, playing: playing, flight: flight) { name in
-                        flight = nil
-                        onSelect(name)
+                        open(name)
                     }
                 }
             }
@@ -333,8 +332,12 @@ struct TopicConstellation: View {
     private func open(_ name: String) {
         if quiet {
             onSelect(name)
-        } else {
-            flight = name
+            return
+        }
+        flight = name
+        let select = onSelect
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            select(name)
         }
     }
 }
@@ -496,31 +499,21 @@ private struct TopicScene: UIViewRepresentable {
         }
 
         func fly(to name: String, in view: SCNView) {
-            guard flying == nil, let camera = view.pointOfView else {
-                arrive(name)
-                return
-            }
+            guard flying != name, let camera = view.pointOfView else { return }
             flying = name
             let node = view.scene?.rootNode.childNode(withName: "topic:\(name)", recursively: true)
             let target = node?.presentation.worldPosition ?? SCNVector3(0, 0, 0)
             let dest = SCNVector3(target.x * 0.45, target.y * 0.45 + 0.15, target.z * 0.45 + 1.15)
-            camera.runAction(.move(to: dest, duration: 0.55)) { [weak self] in
-                DispatchQueue.main.async { self?.arrive(name) }
-            }
+            camera.runAction(.move(to: dest, duration: 0.55))
         }
 
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
-            guard flying == nil, let view = gesture.view as? SCNView else { return }
+            guard let view = gesture.view as? SCNView else { return }
             let hits = view.hitTest(gesture.location(in: view), options: nil)
             guard let node = hits.first?.node else { return }
             let named = [node.name, node.parent?.name].compactMap { $0 }.first { $0.hasPrefix("topic:") }
             guard let named else { return }
-            fly(to: String(named.dropFirst("topic:".count)), in: view)
-        }
-
-        private func arrive(_ name: String) {
-            flying = nil
-            onArrive(name)
+            onArrive(String(named.dropFirst("topic:".count)))
         }
 
         private static func glow(dark: Bool, strong: Bool) -> SCNMaterial {
