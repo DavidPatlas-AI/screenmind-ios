@@ -134,6 +134,9 @@ struct NativeHome: View {
     /// content can scroll clear. On the `TabView` they would cover the tab bar.
     private func tabPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         NavigationStack { content().screenMindBars() }
+            .background(NativeTheme.canvas)
+            .padding(.bottom, 28)
+            .background(NativeTheme.canvas)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
