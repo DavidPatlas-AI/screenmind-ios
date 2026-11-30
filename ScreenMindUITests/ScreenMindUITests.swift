@@ -45,26 +45,6 @@ final class ScreenMindUITests: XCTestCase {
     }
 
     func testDesignReelShowsTheHeroAndTheTopicMap() {
-        let folder = URL(fileURLWithPath: "/tmp/screenmind-shots", isDirectory: true)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let clip = folder.appendingPathComponent("design-motion.mp4")
-        try? FileManager.default.removeItem(at: clip)
-        let recorder = Process()
-        recorder.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
-        recorder.arguments = ["simctl", "io", "booted", "recordVideo", "--codec", "h264", "--force", clip.path]
-        recorder.standardOutput = FileHandle.nullDevice
-        recorder.standardError = FileHandle.nullDevice
-        try? recorder.run()
-        defer {
-            guard recorder.isRunning else { return }
-            recorder.interrupt()
-            let deadline = Date().addingTimeInterval(4)
-            while recorder.isRunning && Date() < deadline {
-                Thread.sleep(forTimeInterval: 0.1)
-            }
-            if recorder.isRunning { recorder.terminate() }
-        }
-
         let app = launch(["-UITestSeed"])
         let source = app.buttons["שולחן אלון"]
         XCTAssertTrue(source.waitForExistence(timeout: 8))
