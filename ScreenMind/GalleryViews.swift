@@ -82,6 +82,7 @@ struct MemoryGallery: View {
             .padding(20)
         }
         .background(NativeTheme.canvas)
+        .padding(.bottom, 20)
         .accessibilityIdentifier("home.gallery")
     }
 
@@ -368,6 +369,7 @@ struct AskMemoryView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
+        .padding(.bottom, 20)
         .onAppear { consumeDraft() }
         .onChange(of: nonce) { _, _ in consumeDraft() }
     }
@@ -484,6 +486,7 @@ struct CollectionsGalleryView: View {
             .padding(20)
         }
         .background(NativeTheme.canvas)
+        .padding(.bottom, 20)
     }
 
     private func collectionRow(name: String, items: [Capture], caption: String) -> some View {
@@ -517,6 +520,7 @@ private struct TopicGallery: View {
             .padding(16)
         }
         .background(NativeTheme.canvas)
+        .padding(.bottom, 20)
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -577,6 +581,7 @@ struct TodayMemoryView: View {
             .padding(20)
         }
         .background(NativeTheme.canvas)
+        .padding(.bottom, 20)
     }
 
     private func actionCard(_ capture: Capture, _ action: SuggestedAction) -> some View {

@@ -132,13 +132,8 @@ struct NativeHome: View {
 
     /// The bars sit on each screen inside the stack, so a push keeps them and the
     /// content can scroll clear. On the `TabView` they would cover the tab bar.
-    /// The floating tab bar is drawn over the page. Padding shortens the stack
-    /// itself, which a safe-area inset does not, so a resting row stays above the pill.
     private func tabPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         NavigationStack { content().screenMindBars() }
-            .background(NativeTheme.canvas)
-            .padding(.bottom, 20)
-            .background(NativeTheme.canvas)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
