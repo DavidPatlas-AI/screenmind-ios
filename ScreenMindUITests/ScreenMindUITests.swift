@@ -60,6 +60,10 @@ final class ScreenMindUITests: XCTestCase {
         reveal.tap()
         let reread = app.buttons["זהה טקסט מחדש"]
         XCTAssertTrue(reread.waitForExistence(timeout: 5))
+        for _ in 0..<4 {
+            if reread.isHittable { break }
+            app.swipeUp()
+        }
         reread.tap()
         let finished = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "זוהה שוב", "הזיהוי לא הושלם", "לא נמצא טקסט")).firstMatch
         if !finished.waitForExistence(timeout: 8) { app.swipeDown() }

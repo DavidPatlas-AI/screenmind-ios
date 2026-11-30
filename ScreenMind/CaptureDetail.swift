@@ -47,7 +47,20 @@ struct CaptureDetail: View {
                         }
                         intentMenu(capture, card: card)
                         relatedRow(capture)
-                        DisclosureGroup(isExpanded: $showText) {
+                        Button { showText.toggle() } label: {
+                            HStack {
+                                Text("הצג טקסט").font(.headline).foregroundStyle(NativeTheme.ink)
+                                Spacer()
+                                Image(systemName: "chevron.down")
+                                    .rotationEffect(.degrees(showText ? 180 : 0))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("הצג טקסט")
+                        .accessibilityAddTraits(.isButton)
+                        if showText {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(capture.text.isEmpty ? "אין טקסט מזוהה." : capture.text)
                                     .font(.body).foregroundStyle(.secondary).textSelection(.enabled)
@@ -55,16 +68,12 @@ struct CaptureDetail: View {
                                 Text(recognitionNote(capture)).font(.caption).foregroundStyle(.secondary)
                                 Button("זהה טקסט מחדש") { Task { await library.rerecognize(shownID) } }
                                     .disabled(library.busy)
+                                    .accessibilityLabel("זהה טקסט מחדש")
                                 if library.busy && !library.progress.isEmpty {
                                     HStack(spacing: 8) { ProgressView(); Text(library.progress).font(.subheadline) }
                                 }
                             }
-                            .padding(.top, 8)
-                        } label: {
-                            Text("הצג טקסט").font(.headline).foregroundStyle(NativeTheme.ink)
                         }
-                        .accessibilityLabel("הצג טקסט")
-                        .accessibilityAddTraits(.isButton)
                         Button {
                             onAsk?(card.title)
                         } label: {
