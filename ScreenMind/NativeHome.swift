@@ -137,7 +137,7 @@ struct NativeHome: View {
     private func tabPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         NavigationStack { content().screenMindBars() }
             .background(NativeTheme.canvas)
-            .padding(.bottom, 108)
+            .padding(.bottom, 20)
             .background(NativeTheme.canvas)
     }
 
