@@ -146,7 +146,10 @@ struct HeuristicMemoryEngine: MemoryEngine {
     func understand(title: String, text: String, capturedAt: Date, digest: String) -> ItemUnderstanding {
         let source = title + "\n" + text
         let ranked = ContentScore.rank(source)
-        let facts = FactExtractor.extract(source)
+        // The stored title is often OCR garbage ("גולמי", "6Guillermo 035").
+        // Prices, merchants, and addresses belong to the recognized text.
+        let factSource = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? title : text
+        let facts = FactExtractor.extract(factSource)
         let top = ranked.first
         var intents = IntentRanker.rank(content: ranked, facts: facts, at: capturedAt)
         intents.sort { lhs, rhs in
