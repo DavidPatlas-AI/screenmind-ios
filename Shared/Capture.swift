@@ -200,6 +200,7 @@ enum ItemOrigin: String, Codable, Hashable, Sendable {
 
 enum ContentKind: String, Codable, Hashable, Sendable, CaseIterable {
     case recipe, receipt, product, lesson, quote, link, document, travel, work, shopping
+    case listing, code, chat, article
     var categoryLabel: String {
         switch self {
         case .recipe: return "מתכונים"
@@ -211,6 +212,10 @@ enum ContentKind: String, Codable, Hashable, Sendable, CaseIterable {
         case .document: return "מסמכים"
         case .travel: return "נסיעות"
         case .work: return "עבודה"
+        case .listing: return "דירות"
+        case .code: return "קוד"
+        case .chat: return "שיחות"
+        case .article: return "כתבות"
         }
     }
 }

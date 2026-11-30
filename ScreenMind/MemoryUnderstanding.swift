@@ -24,7 +24,17 @@ struct MemoryCard: Equatable, Sendable {
 }
 
 enum MemoryReading {
+    private static let cards = CardCache()
+
     static func present(_ capture: Capture, now: Date = Date()) -> MemoryCard {
+        let key = cacheKey(capture)
+        if let cached = cards.get(key) { return cached }
+        let card = makeCard(capture, now: now)
+        cards.set(key, card)
+        return card
+    }
+
+    private static func makeCard(_ capture: Capture, now: Date) -> MemoryCard {
         let understanding = merged(capture, now: now)
         let keepStored = capture.reviewedAt != nil
         let copy = MemoryCopy.make(
@@ -37,6 +47,22 @@ enum MemoryReading {
         )
         return MemoryCard(title: copy.title, summary: capture.summary?.nilIfBlank ?? copy.summary,
                           meta: copy.meta, understanding: understanding)
+    }
+
+    private static func cacheKey(_ capture: Capture) -> String {
+        let saved = capture.understanding
+        let actions = saved?.actions.map { "\($0.id):\($0.status.rawValue)" }.joined(separator: ",") ?? ""
+        let facts = saved?.facts.map { "\($0.raw):\($0.userOverride ?? "")" }.joined(separator: ",") ?? ""
+        return [
+            capture.title, capture.text, capture.summary ?? "", capture.collection, capture.projectID ?? "",
+            String(capture.sourceDate.timeIntervalSince1970),
+            capture.reviewedAt == nil ? "0" : "1",
+            capture.currentAIAnalysis?.title ?? "",
+            saved?.contentOverride?.rawValue ?? "", saved?.contentDismissed == true ? "d" : "",
+            saved?.intentOverride?.rawValue ?? "", saved?.intentDismissed == true ? "d" : "",
+            saved?.relationOverride?.projectID ?? "", saved?.relationOverride?.topic ?? "",
+            actions, facts
+        ].joined(separator: "\u{1e}")
     }
 
     static func collectionKeys(_ capture: Capture) -> [String] {
@@ -160,7 +186,10 @@ private enum ContentScore {
         .document: ["חוזה", "תעודה"],
         .travel: ["כרטיס טיסה", "boarding", "דרכון"],
         .work: ["קורות חיים", "דרושים", "ישיבת צוות"],
-        .shopping: ["הוסף לעגלה", "checkout"]
+        .shopping: ["הוסף לעגלה", "checkout"],
+        .listing: ["חדרים", "שכירות", "להשכרה", "למכירה", "מ״ר", "מ\"ר"],
+        .article: ["דקות קריאה", "מאמר"],
+        .chat: ["whatsapp", "וואטסאפ", "telegram", "טלגרם"]
     ]
     private static let medium: [ContentKind: [String]] = [
         .recipe: ["בישול", "אפייה", "אפיה", "שמרים", "עוגה", "תבשיל", "cooking"],
@@ -169,7 +198,11 @@ private enum ContentScore {
         .work: ["עבודה", "משרה", "פרויקט", "meeting"],
         .shopping: ["מחיר", "מבצע", "משלוח", "קניות", "מוצר"],
         .travel: ["טיסה", "מלון", "flight", "hotel"],
-        .document: ["מסמך", "טופס", "certificate", "contract"]
+        .document: ["מסמך", "טופס", "certificate", "contract"],
+        .listing: ["דירה", "דירת"],
+        .code: ["func", "let", "var", "const", "import", "return", "def", "class", "public", "private"],
+        .article: ["כתבה", "טור"],
+        .chat: ["נשלח", "הודעה"]
     ]
 
     static func rank(_ source: String) -> [ContentHit] {
@@ -198,6 +231,9 @@ private enum ContentScore {
         }
         if MemoryText.looksLikeQuote(source), !hits.contains(where: { $0.kind == .quote && $0.confidence >= 0.66 }) {
             hits.append(ContentHit(kind: .quote, confidence: 0.7))
+        }
+        if MemoryText.looksLikeChat(source), !hits.contains(where: { $0.kind == .chat && $0.confidence >= 0.7 }) {
+            hits.append(ContentHit(kind: .chat, confidence: 0.74))
         }
         return hits.sorted { lhs, rhs in
             if lhs.confidence != rhs.confidence { return lhs.confidence > rhs.confidence }
@@ -232,7 +268,9 @@ private enum IntentRanker {
             case .quote: add(.quote, hit.confidence * 0.9)
             case .work: add(.projectIdea, hit.confidence * 0.75)
             case .document: add(.task, min(0.55, hit.confidence * 0.7))
-            case .travel, .link: break
+            case .listing: add(.product, hit.confidence * 0.85)
+            case .code, .article: add(.lesson, hit.confidence * 0.7)
+            case .travel, .link, .chat: break
             }
         }
         if facts.contains(where: { $0.kind == .price }) { add(.product, 0.5) }
@@ -337,8 +375,10 @@ enum FactExtractor {
         return abs(source.distance(from: anchor.lowerBound, to: range.lowerBound))
     }
 
+    private static let amountPattern = try? NSRegularExpression(pattern: #"(?:(₪|\$|€)\s*(\d{1,6}(?:[.,]\d{1,2})?)|(\d{1,6}(?:[.,]\d{1,2})?)\s*(₪|\$|€|ש״ח|ש"ח|ש׳ח|שח))"#)
+
     private static func allAmounts(in source: String) -> [(amount: Amount, range: NSRange)] {
-        guard let regex = try? NSRegularExpression(pattern: #"(?:(₪|\$|€)\s*(\d{1,6}(?:[.,]\d{1,2})?)|(\d{1,6}(?:[.,]\d{1,2})?)\s*(₪|\$|€|ש״ח|ש"ח|ש׳ח|שח))"#) else { return [] }
+        guard let regex = amountPattern else { return [] }
         return regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).compactMap { match in
             func piece(_ index: Int) -> String? {
                 let range = match.range(at: index)
@@ -392,16 +432,19 @@ enum MemoryText {
         return true
     }
 
+    private static let durationPattern = try? NSRegularExpression(pattern: #"(\d{1,3})\s*(?:דקות|דק׳|דק'|דק’|minutes|minute)"#)
+    private static let urlPattern = try? NSRegularExpression(pattern: #"https?://[^\s<>]+"#)
+    private static let datePattern = try? NSRegularExpression(pattern: #"(?<!\d)\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?(?!\d)"#)
+    private static let timePattern = try? NSRegularExpression(pattern: #"(?<!\d)\d{1,2}:\d{2}(?!\d)"#)
+
     static func durationMinutes(in text: String) -> Int? {
-        guard let regex = try? NSRegularExpression(pattern: #"(\d{1,3})\s*(?:דקות|דק׳|דק'|דק’|minutes|minute)"#),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+        guard let match = durationPattern?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let range = Range(match.range(at: 1), in: text) else { return nil }
         return Int(text[range])
     }
 
     static func firstURL(in text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: #"https?://[^\s<>]+"#),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+        guard let match = urlPattern?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let range = Range(match.range, in: text) else { return nil }
         return String(text[range]).trimmingCharacters(in: CharacterSet(charactersIn: ".,);"))
     }
@@ -415,15 +458,22 @@ enum MemoryText {
     }
 
     static func merchant(in text: String) -> String? {
-        let skip: Set<String> = ["total", "subtotal", "tax", "cash", "visa", "receipt", "invoice", "change", "mastercard", "debit", "amount"]
+        let skip: Set<String> = ["total", "subtotal", "tax", "cash", "visa", "receipt", "invoice", "change", "mastercard", "debit", "amount",
+                                 "קבלה", "חשבונית", "פריט", "תאריך", "מזומן", "אשראי", "תודה", "קופה"]
         let allowed = CharacterSet.letters.union(.whitespaces).union(CharacterSet(charactersIn: "-'."))
+        let lowered = text.lowercased()
+        let receiptLike = lowered.contains("קבלה") || lowered.contains("חשבונית") || lowered.contains("receipt") || lowered.contains("invoice")
         for line in lines(text) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard trimmed.count >= 2, trimmed.count <= 28,
                   trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }),
-                  trimmed.contains(where: \.isLetter) else { continue }
-            if trimmed.contains(where: { ("א"..."ת").contains($0) }) { continue }
-            if skip.contains(trimmed.lowercased()) { continue }
+                  trimmed.contains(where: \.isLetter),
+                  !trimmed.contains(where: \.isNumber) else { continue }
+            let key = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "he")).lowercased()
+            if skip.contains(key) || skip.contains(trimmed.lowercased()) { continue }
+            let hebrew = trimmed.contains { ("א"..."ת").contains($0) }
+            if hebrew && !receiptLike { continue }
+            if hebrew { return trimmed }
             return trimmed.lowercased() == trimmed || trimmed.uppercased() == trimmed
                 ? trimmed.prefix(1).uppercased() + trimmed.dropFirst().lowercased()
                 : trimmed
@@ -432,9 +482,21 @@ enum MemoryText {
     }
 
     static func dateToken(in text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: #"(?<!\d)\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?(?!\d)"#),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+        guard let match = datePattern?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let range = Range(match.range, in: text) else { return nil }
+        return String(text[range])
+    }
+
+    static func looksLikeChat(_ text: String) -> Bool {
+        let times = timePattern?.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text)) ?? 0
+        let rows = lines(text)
+        return times >= 2 && rows.count >= 4 && rows.allSatisfy { $0.count <= 80 }
+    }
+
+    static func roomCount(in text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: #"(\d{1,2})\s*חדרים"#),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
         return String(text[range])
     }
 
@@ -516,6 +578,21 @@ enum MemoryCopy {
             }
             if let link = facts.first(where: { $0.kind == .link })?.value { return "קישור · " + link }
             return nil
+        case .listing:
+            let rooms = MemoryText.roomCount(in: text)
+            let price = facts.first(where: { $0.kind == .price })
+            if let rooms, let price { return "דירת \(rooms) חדרים, \(priceLabel(price))" }
+            if let rooms { return "דירת \(rooms) חדרים" }
+            return MemoryText.humanLines(text).first.map { clip($0, limit: 42) }
+        case .code:
+            if let line = MemoryText.humanLines(text).first(where: { $0.contains("func") || $0.contains("class ") || $0.contains("def ") }) {
+                return clip(line, limit: 42)
+            }
+            return "קטע קוד"
+        case .chat:
+            return "שיחה"
+        case .article:
+            return MemoryText.humanLines(text).first.map { clip($0, limit: 48) }
         case .quote:
             return MemoryText.humanLines(text).first.map { clip($0, limit: 42) }
         default:
@@ -652,7 +729,11 @@ enum MemoryAsk {
         var hits = active.filter { capture in
             let card = MemoryReading.present(capture)
             let hay = [card.title, card.summary, card.category ?? "", capture.title, capture.text].joined(separator: "\n").lowercased()
-            return terms.contains { term in hay.contains(term) || hay.contains(String(term.prefix(max(3, term.count - 2)))) }
+            return terms.contains { term in
+                if hay.contains(term) { return true }
+                guard term.count >= 5, term.hasSuffix("ים") || term.hasSuffix("ות") else { return false }
+                return hay.contains(String(term.dropLast(2)))
+            }
         }
         if question.contains("החודש") {
             hits = hits.filter { calendar.isDate($0.sourceDate, equalTo: now, toGranularity: .month) }
@@ -661,7 +742,7 @@ enum MemoryAsk {
         let sentence: String
         if hits.isEmpty {
             sentence = "לא מצאתי צילום שמתאים לשאלה."
-        } else if terms.contains("שוקולד") {
+        } else if terms.contains("שוקולד"), cards.allSatisfy({ $0.understanding.shownContent == .recipe }) {
             let recipes = active.filter { MemoryReading.present($0).understanding.shownContent == .recipe }.count
             sentence = "מצאתי \(hits.count) מתכונים עם שוקולד, מתוך \(recipes) המתכונים שלך."
         } else if let category = cards.first?.category, cards.allSatisfy({ $0.category == category }) {
@@ -712,5 +793,25 @@ private extension String {
     var nilIfBlank: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+/// Gallery, ask, and today all reread every item. A library of 1,700 screenshots
+/// was rebuilding the same cards on each SwiftUI pass.
+private final class CardCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [String: MemoryCard] = [:]
+
+    func get(_ key: String) -> MemoryCard? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage[key]
+    }
+
+    func set(_ key: String, _ card: MemoryCard) {
+        lock.lock()
+        defer { lock.unlock() }
+        if storage.count > 4_000 { storage.removeAll(keepingCapacity: true) }
+        storage[key] = card
     }
 }

@@ -22,14 +22,15 @@ struct CaptureDetail: View {
                         Button { original = true } label: {
                             Group {
                                 if let image = library.image(capture) ?? library.thumbnail(capture) {
-                                    Image(uiImage: image).resizable().scaledToFit()
+                                    Image(uiImage: image).resizable().scaledToFill()
                                 } else {
                                     RoundedRectangle(cornerRadius: 24).fill(NativeTheme.mint)
                                         .overlay { Image(systemName: "photo").foregroundStyle(NativeTheme.accent) }
-                                        .frame(height: 220)
                                 }
                             }
                             .frame(maxWidth: .infinity)
+                            .frame(height: 280)
+                            .clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 24))
                             .accessibilityLabel("הצילום")
                         }
@@ -61,9 +62,11 @@ struct CaptureDetail: View {
                         .accessibilityIdentifier("showSavedText")
                         if showText {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text(capture.text.isEmpty ? "אין טקסט מזוהה." : capture.text)
-                                    .font(.body).foregroundStyle(.secondary).textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if !capture.text.isEmpty {
+                                    Text(capture.text)
+                                        .font(.body).foregroundStyle(.secondary).textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
                                 Text(recognitionNote(capture)).font(.caption).foregroundStyle(.secondary)
                                 Button("זהה טקסט מחדש") { Task { await library.rerecognize(shownID) } }
                                     .disabled(library.busy)

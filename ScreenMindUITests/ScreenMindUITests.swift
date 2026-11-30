@@ -174,6 +174,7 @@ final class ScreenMindUITests: XCTestCase {
         app.tabBars.buttons["היום שלי"].tap()
         let open = app.buttons["בדוק מה אפשר לפנות"]
         XCTAssertTrue(open.waitForExistence(timeout: 8))
+        snap("23-today")
         if !open.isHittable { app.swipeUp() }
         open.tap()
         XCTAssertTrue(app.staticTexts["כפילויות"].waitForExistence(timeout: 5))

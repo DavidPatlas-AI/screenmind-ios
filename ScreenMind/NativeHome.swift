@@ -31,6 +31,8 @@ struct NativeHome: View {
                 TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
             }.tabItem { Label("היום שלי", systemImage: "sun.max") }.tag(3)
         }
+        .toolbarBackground(NativeTheme.canvas, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
         .privacySensitive()
         .overlay {
             if scenePhase != .active {

@@ -1390,4 +1390,59 @@ import UIKit
         XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.destination, .inApp)
         XCTAssertEqual(TodayBoard.actions([recipe]).first?.action.status, .suggested)
     }
+
+    func testEverydayScreenshotsGetARealCategoryAndALargeLibraryStaysOutOfTheJunkDrawer() {
+        let now = Date(timeIntervalSince1970: 1_763_769_600)
+        let receipt = idea("heb-receipt", title: "גולמי", text: "סופר יודה\nקבלה\nחלב\nסה״כ 42.90 ₪", reviewed: nil, at: now)
+        let receiptCard = MemoryReading.present(receipt)
+        XCTAssertEqual(receiptCard.category, "קבלות")
+        XCTAssertTrue(receiptCard.title.contains("סופר יודה"), receiptCard.title)
+        XCTAssertTrue(receiptCard.title.contains("₪"), receiptCard.title)
+        XCTAssertFalse(receiptCard.title.contains("גולמי"))
+
+        let listing = idea("flat", title: "גולמי", text: "דירת 3 חדרים להשכרה\nרחוב הרצל 12\n6500 ₪", reviewed: nil, at: now)
+        let listingCard = MemoryReading.present(listing)
+        XCTAssertEqual(listingCard.category, "דירות")
+        XCTAssertEqual(listingCard.title, "דירת 3 חדרים, 6500 ₪")
+        XCTAssertTrue(listingCard.understanding.facts.contains { $0.kind == .address })
+        XCTAssertFalse(MemoryReading.collectionKeys(listing).contains("רעיונות פתוחים"))
+
+        let code = idea("code", title: "גולמי", text: "func saveMemory() {\n  let name = \"שלום\"\n  return name\n}", reviewed: nil, at: now)
+        let codeCard = MemoryReading.present(code)
+        XCTAssertEqual(codeCard.category, "קוד")
+        XCTAssertTrue(codeCard.title.contains("func"), codeCard.title)
+
+        let chat = idea("chat", title: "גולמי", text: "דנה\nהיי\n14:21\nיוסי\nתודה\n14:22", reviewed: nil, at: now)
+        let chatCard = MemoryReading.present(chat)
+        XCTAssertEqual(chatCard.category, "שיחות")
+        XCTAssertEqual(chatCard.title, "שיחה")
+        XCTAssertNil(chatCard.understanding.suggestedIntent)
+
+        let article = idea("article", title: "גולמי", text: "איך לזכור צילומי מסך\n8 דקות קריאה\nפסקה על זיכרון ומציאת פריטים ישנים", reviewed: nil, at: now)
+        let articleCard = MemoryReading.present(article)
+        XCTAssertEqual(articleCard.category, "כתבות")
+        XCTAssertEqual(articleCard.title, "איך לזכור צילומי מסך")
+
+        var library: [Capture] = []
+        library.reserveCapacity(1_700)
+        for index in 0..<1_700 {
+            let text: String
+            switch index % 5 {
+            case 0: text = "מתכון לעוגה \(index)\n30 דקות"
+            case 1: text = "סופר \(index)\nקבלה\nסה״כ \(index % 80) ₪"
+            case 2: text = "func item\(index)() {\n  return \(index)\n}"
+            case 3: text = "דירת \(1 + index % 5) חדרים להשכרה\n\(4000 + index) ₪"
+            default: text = "פתק \(index)"
+            }
+            library.append(idea("bulk-\(index)", title: "גולמי", text: text, reviewed: nil, at: now.addingTimeInterval(Double(index))))
+        }
+        let cards = library.map { MemoryReading.present($0) }
+        XCTAssertEqual(cards.filter { $0.category == "מתכונים" }.count, 340)
+        XCTAssertEqual(cards.filter { $0.category == "קבלות" }.count, 340)
+        XCTAssertEqual(cards.filter { $0.category == "קוד" }.count, 340)
+        XCTAssertEqual(cards.filter { $0.category == "דירות" }.count, 340)
+        XCTAssertEqual(cards.filter { $0.category == nil }.count, 340)
+        XCTAssertTrue(library.allSatisfy { MemoryReading.collectionKeys($0).contains("רעיונות פתוחים") == false })
+        XCTAssertEqual(library.map { MemoryReading.present($0).title }, cards.map(\.title))
+    }
 }

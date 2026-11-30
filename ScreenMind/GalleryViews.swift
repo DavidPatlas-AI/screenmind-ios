@@ -165,8 +165,8 @@ struct MemoryGallery: View {
             header
             ContentUnavailableView {
                 Label("מתחילים בכמה צילומים.", systemImage: "photo.on.rectangle.angled")
-            } description: {
-                Text("בחר צילומים בכפתור + או סרוק את האלבום. הזיהוי נשאר במכשיר, בלי לבחור כוונה.")
+            }             description: {
+                Text("בחר צילומים בכפתור + או סרוק את האלבום. כל צילום מקבל כותרת ונושא במכשיר, בלי לבחור כוונה ובלי לשמור ידנית.")
             }
             if library.albumScan.status == .idle || library.albumScan.status == .finished {
                 Button(action: onScanAll) {
@@ -215,7 +215,10 @@ struct MemoryPoster: View {
                             Text(pill).font(.caption.weight(.bold)).padding(.horizontal, 10).padding(.vertical, 4)
                                 .background(.white.opacity(0.92), in: Capsule()).foregroundStyle(NativeTheme.ink)
                         }
-                        Text(card.title).font(.title3.bold()).foregroundStyle(.white).lineLimit(2)
+                        Text(card.title).font(.title2.bold()).foregroundStyle(.white).lineLimit(2)
+                        if !card.meta.isEmpty, !card.title.contains(card.meta) {
+                            Text(card.meta).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.92))
+                        }
                     }
                     .padding(16)
                 }
@@ -309,9 +312,11 @@ struct AskMemoryView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
-                                Button(suggestion) { ask(suggestion) }
-                                    .buttonStyle(.bordered)
-                                    .tint(NativeTheme.accent)
+                                Button { ask(suggestion) } label: {
+                                    Text(suggestion).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(NativeTheme.accent)
                             }
                         }
                     }
@@ -394,14 +399,14 @@ private struct AskRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
+                MemoryPhoto(capture: capture, height: 64)
+                    .frame(width: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(card.title).font(.headline).foregroundStyle(NativeTheme.ink).lineLimit(2)
                     Text(card.meta).font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                MemoryPhoto(capture: capture, height: 64)
-                    .frame(width: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
             .padding(12)
             .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18))
