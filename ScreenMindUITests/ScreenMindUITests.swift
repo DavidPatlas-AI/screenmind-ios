@@ -204,7 +204,12 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(savedHeading.waitForExistence(timeout: 3))
         let selectJunk = app.buttons["בחר את כל מה שבלי טקסט מועיל"]
         XCTAssertTrue(selectJunk.waitForExistence(timeout: 5))
-        if selectJunk.frame.minY < 140 { app.swipeDown() }
+        let height = app.frame.height
+        for _ in 0..<6 {
+            let y = selectJunk.frame.midY
+            if selectJunk.isHittable && y > 180 && y < height - 220 { break }
+            if y < 180 { app.swipeDown() } else { app.swipeUp() }
+        }
         selectJunk.tap()
         let chosen = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@)", "נבחר", "לא נבחר")).firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 5))
