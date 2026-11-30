@@ -205,6 +205,10 @@ struct NativeCollectionsView: View {
 struct NativeSettingsView: View {
     @EnvironmentObject private var library: NativeLibrary
     @Environment(\.dismiss) private var dismiss
+    var open: (Capture) -> Void = { _ in }
+    var cleanupSelection: (Set<String>) -> Void = { _ in }
+    var onScan: () -> Void = {}
+    var onScanAll: () -> Void = {}
     var body: some View {
         NavigationStack {
             Form {
@@ -214,6 +218,18 @@ struct NativeSettingsView: View {
                     Text("יש לרענן את ההתקנה דרך AltStore מדי שבעה ימים. לפני הסרה או החלפת גרסה, ייצא את המקורות ל־Files.")
                 }
                 #endif
+                Section("כלים") {
+                    NavigationLink {
+                        NativeLibraryView(open: open, cleanup: cleanupSelection, onScan: onScan, onScanAll: onScanAll)
+                    } label: { Label("הספרייה והחיפוש", systemImage: "square.stack") }
+                    NavigationLink {
+                        IdeasBrainView(open: open, onScan: onScan, onScanAll: onScanAll)
+                    } label: { Label("מפת קשרים (ניסוי)", systemImage: "point.3.connected.trianglepath.dotted") }
+                    Text("המפה אינה מסך הבית. המוח הוא מקום לשאול את הזיכרון.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("סרוק צילומי מסך", action: onScan)
+                    Button("סרוק את כל צילומי המסך", action: onScanAll)
+                }
                 Section("המרחב שלך") {
                     Label("מקורות וטקסט נשמרים מקומית", systemImage: "externaldrive")
                     Label("מיון מקומי כברירת מחדל; AI חיצוני רק בהסכמה", systemImage: "lock.shield")

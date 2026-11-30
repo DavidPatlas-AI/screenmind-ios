@@ -30,6 +30,15 @@ struct Capture: Identifiable, Codable, Hashable, Sendable {
     var isFavorite: Bool = false
     var textStatus: String = "pending"
     var source: String
+    /// Human summary. Nil until a reader fills it. Never a raw OCR dump.
+    var summary: String? = nil
+    /// Answers to the five memory questions. Nil on older records.
+    var understanding: ItemUnderstanding? = nil
+    var projectID: String? = nil
+    var relatedItemIDs: [String]? = nil
+    /// Nil means the item is a screenshot, the only source Phase 1 ingests.
+    var origin: ItemOrigin? = nil
+    var lastResurfacedAt: Date? = nil
     var taskTitle: String?
     var taskDueAt: Date?
     var taskCompletedAt: Date?
@@ -151,6 +160,8 @@ extension Capture {
     }
     var sourceDate: Date { photoCreatedAt ?? createdAt }
     var needsTextAttention: Bool { textStatus == "failed" || textStatus == "noText" }
+    var itemOrigin: ItemOrigin { origin ?? .screenshot }
+    var linkedItemIDs: [String] { relatedItemIDs ?? [] }
 }
 
 
@@ -174,5 +185,168 @@ extension Capture {
     var currentAIAnalysis: AIAnalysis? {
         guard let value = aiAnalysis, value.sourceDigest == aiSourceDigest else { return nil }
         return value
+    }
+}
+
+// Where an answer came from. A later local model or an opt-in cloud model
+// can write the same fields. Phase 1 only writes `.heuristic` and `.user`.
+enum UnderstandingOrigin: String, Codable, Hashable, Sendable {
+    case heuristic, localModel, cloud, user
+}
+
+enum ItemOrigin: String, Codable, Hashable, Sendable {
+    case screenshot, note, reminder, calendar, other
+}
+
+enum ContentKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case recipe, receipt, product, lesson, quote, link, document, travel, work, shopping
+    case listing, code, chat, article
+    var categoryLabel: String {
+        switch self {
+        case .recipe: return "מתכונים"
+        case .receipt: return "קבלות"
+        case .product, .shopping: return "קניות"
+        case .lesson: return "לימודים"
+        case .quote: return "ציטוטים"
+        case .link: return "קישורים"
+        case .document: return "מסמכים"
+        case .travel: return "נסיעות"
+        case .work: return "עבודה"
+        case .listing: return "דירות"
+        case .code: return "קוד"
+        case .chat: return "שיחות"
+        case .article: return "כתבות"
+        }
+    }
+}
+
+enum IntentKind: String, Codable, Hashable, Sendable, CaseIterable {
+    case recipe, product, projectIdea, quote, lesson, receipt, task
+    var suggestionLabel: String {
+        switch self {
+        case .recipe: return "מתכון"
+        case .product: return "מוצר"
+        case .projectIdea: return "רעיון לפרויקט"
+        case .quote: return "ציטוט"
+        case .lesson: return "שיעור"
+        case .receipt: return "קבלה"
+        case .task: return "משימה"
+        }
+    }
+}
+
+struct Scored<Value: Codable & Hashable & Sendable>: Codable, Hashable, Sendable {
+    var value: Value
+    var confidence: Double
+    var origin: UnderstandingOrigin
+}
+
+struct ItemEntity: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Hashable, Sendable {
+        case price, currency, address, date, person, place, product, duration, link, ingredient, amount
+    }
+    var kind: Kind
+    var value: String
+    var raw: String
+    var confidence: Double
+    var extra: [String: String]?
+    /// A later one-tap edit. Nil until the user changes the fact.
+    var userOverride: String?
+}
+
+struct ItemIntent: Codable, Hashable, Sendable {
+    var kind: IntentKind
+    var confidence: Double
+    var origin: UnderstandingOrigin
+    var inferredAt: Date
+}
+
+struct ItemRelation: Codable, Hashable, Sendable {
+    var projectID: String?
+    var topic: String?
+}
+
+enum ActionDestination: String, Codable, Hashable, Sendable {
+    /// Phase 1–3 stay inside the app.
+    /// TODO: `.reminders`, `.notes`, and `.calendar` wait for an explicit connection. No EventKit in this phase.
+    case inApp, reminders, notes, calendar
+}
+
+struct SuggestedAction: Codable, Hashable, Identifiable, Sendable {
+    enum Kind: String, Codable, Hashable, Sendable {
+        case cookThis, shoppingList, rememberPrice, remindLater, linkToProject, addToNotebook, resurface
+    }
+    enum Status: String, Codable, Hashable, Sendable {
+        case suggested, accepted, dismissed, completed
+    }
+    var id: String
+    var itemIds: [String]
+    var kind: Kind
+    var title: String
+    var payload: [String: String]
+    var status: Status
+    var confidence: Double
+    var dueAt: Date?
+    var destination: ActionDestination
+}
+
+struct MemoryProject: Codable, Hashable, Identifiable, Sendable {
+    var id: String
+    var title: String
+    var itemIds: [String]
+}
+
+struct NotebookThread: Codable, Hashable, Identifiable, Sendable {
+    var id: String
+    var topic: String
+    var itemIds: [String]
+}
+
+/// Five questions about a screenshot. Each answer carries a confidence.
+/// User corrections sit beside the suggestion so a later reader can learn
+/// from them. A missing understanding is valid: nothing has been decided.
+struct ItemUnderstanding: Codable, Hashable, Sendable {
+    var sourceDigest: String
+    /// What is in the screenshot.
+    var content: Scored<ContentKind>?
+    var contentOverride: ContentKind?
+    var contentDismissed: Bool
+    /// Key facts. Each fact has its own confidence and an optional correction.
+    var facts: [ItemEntity]
+    /// Why it was likely saved, best guess first. Never treated as certain.
+    var intents: [ItemIntent]
+    var intentOverride: IntentKind?
+    var intentDismissed: Bool
+    /// What it relates to: a project id, a topic, or both.
+    var relation: Scored<ItemRelation>?
+    var relationOverride: ItemRelation?
+    /// What could be done. Status starts as `.suggested`.
+    var actions: [SuggestedAction]
+    var updatedAt: Date
+
+    static let displayConfidence = 0.66
+
+    var shownContent: ContentKind? {
+        if let contentOverride { return contentOverride }
+        if contentDismissed { return nil }
+        guard let content, content.confidence >= Self.displayConfidence else { return nil }
+        return content.value
+    }
+
+    /// The guess the screen may offer. Nil when the user already corrected it,
+    /// dismissed it, or the best confidence is too low to mention.
+    var suggestedIntent: ItemIntent? {
+        guard intentOverride == nil, !intentDismissed else { return nil }
+        return intents.first { $0.confidence >= 0.6 }
+    }
+
+    var effectiveIntent: IntentKind? {
+        if let intentOverride { return intentOverride }
+        if intentDismissed { return nil }
+        return intents.first?.kind
+    }
+
+    var openActions: [SuggestedAction] {
+        actions.filter { $0.status == .suggested }
     }
 }

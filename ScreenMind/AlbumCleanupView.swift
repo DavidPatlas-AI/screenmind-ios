@@ -13,8 +13,7 @@ struct AlbumCleanupView: View {
     @State private var alreadyGone = false
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(completed ? "הטקסט נשאר כאן." : "מועמדים לבדיקה ולגיבוי").font(.title3.weight(.semibold))
@@ -67,7 +66,6 @@ struct AlbumCleanupView: View {
                 markdown = NotesExport.markdown(library.active)
                 plain = NotesExport.plain(library.active)
             }
-        }
     }
 
     private func category(title: String, detail: String, ids: [String], select: String, clear: String) -> some View {

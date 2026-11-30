@@ -67,6 +67,7 @@ struct ImportReport: Identifiable, Sendable {
     var recognizedCount: Int { active.filter { $0.textStatus == "complete" || $0.textStatus == "reread" }.count }
 
     init() {
+        FirstRunTourStore.applyLaunchArguments()
         thumbnails.countLimit = 60
         thumbnails.totalCostLimit = 32 * 1024 * 1024
         do {
@@ -209,6 +210,10 @@ struct ImportReport: Identifiable, Sendable {
                 let placeholder = current.title.isEmpty || current.title == "צילום חדש"
                 if !overwrite || current.reviewedAt == nil || placeholder {
                     current.title = result.title
+                }
+                if current.reviewedAt == nil {
+                    let card = MemoryReading.present(current)
+                    current.summary = card.summary.isEmpty ? nil : String(card.summary.prefix(280))
                 }
             }
             current.textStatus = result.text.isEmpty ? "noText" : (overwrite ? "reread" : "complete")

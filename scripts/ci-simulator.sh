@@ -73,8 +73,25 @@ xcodebuild -project ScreenMind.xcodeproj -scheme ScreenMind -configuration Debug
   SWIFT_ENABLE_EXPLICIT_MODULES=NO test 2>&1 | tee ci-results/build-and-test.log
 STATUS=${PIPESTATUS[0]}
 set -e
+# One extra pass of the motion test, only after the suite is green, so the clip
+# stays a short hero-and-constellation recording instead of the whole suite.
+if [ "$STATUS" -eq 0 ]; then
+  xcrun simctl io "$SIMULATOR_ID" recordVideo --codec h264 --force ci-results/screenshots/design-motion.mp4 >/tmp/screenmind-record.log 2>&1 &
+  REC=$!
+  xcodebuild -project ScreenMind.xcodeproj -scheme ScreenMind -configuration Debug \
+    -destination "platform=iOS Simulator,arch=arm64,id=$SIMULATOR_ID" \
+    -derivedDataPath build \
+    ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+    SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+    -only-testing:ScreenMindUITests/ScreenMindUITests/testDesignReelShowsTheHeroAndTheTopicMap \
+    test >/tmp/screenmind-reel.log 2>&1 || true
+  kill -INT "$REC" >/dev/null 2>&1 || true
+  wait "$REC" || true
+fi
 if [ -d /tmp/screenmind-shots ]; then
   cp -f /tmp/screenmind-shots/*.png ci-results/screenshots/ 2>/dev/null || true
+  cp -f /tmp/screenmind-shots/*.mp4 ci-results/screenshots/ 2>/dev/null || true
 fi
 python3 scripts/export-screenshots.py ci-results || true
 # Preserve raw benchmark lines; timings are simulator observations, not device guarantees.
