@@ -27,13 +27,12 @@ enum TopicStars {
                 counts[key, default: 0] += 1
             }
         }
-        return counts
-            .map { TopicStar(name: $0.key, count: $0.value) }
-            .sorted { lhs, rhs in
-                lhs.count == rhs.count ? lhs.name < rhs.name : lhs.count > rhs.count
-            }
-            .prefix(limit)
-            .map { $0 }
+        let stars = counts.map { pair in TopicStar(name: pair.key, count: pair.value) }
+        let ordered = stars.sorted { lhs, rhs in
+            if lhs.count != rhs.count { return lhs.count > rhs.count }
+            return lhs.name < rhs.name
+        }
+        return Array(ordered.prefix(limit))
     }
 }
 
