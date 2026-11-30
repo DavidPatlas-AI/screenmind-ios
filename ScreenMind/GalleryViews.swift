@@ -226,6 +226,7 @@ struct MemoryPoster: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var pillText: String? { card.category ?? (capture.hasManualCollection ? capture.collection : nil) }
@@ -257,6 +258,7 @@ struct MemoryTile: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -407,6 +409,7 @@ private struct AskRow: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
