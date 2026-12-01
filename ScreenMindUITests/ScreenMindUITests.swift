@@ -237,7 +237,9 @@ final class ScreenMindUITests: XCTestCase {
             if y < 180 { app.swipeDown() } else { app.swipeUp() }
         }
         selectJunk.tap()
+        XCTAssertTrue(app.buttons["נקה את מה שבלי טקסט"].waitForExistence(timeout: 5))
         let chosen = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@)", "נבחר", "לא נבחר")).firstMatch
+        for _ in 0..<6 where !chosen.exists { app.swipeUp() }
         XCTAssertTrue(chosen.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["מחק את הבחירה מתמונות"].exists)
         app.buttons["ייצא ובדוק עותק לפני פינוי"].tap()
