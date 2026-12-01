@@ -61,6 +61,8 @@ struct BloomSplash: View {
                         .padding(.bottom, 28)
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .accessibilityIdentifier("bloom.splash")
             .onAppear {
                 if mode == .video, videoURL == nil { dismiss() }
@@ -94,16 +96,21 @@ private struct BloomPlayer: UIViewRepresentable {
 
     func makeUIView(context: Context) -> BloomPlayerView {
         let view = BloomPlayerView()
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.ambient, options: [.mixWithOthers])
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
+        player.isMuted = true
         view.player = player
-        NotificationCenter.default.addObserver(
-            context.coordinator,
-            selector: #selector(Coordinator.ended),
-            name: .AVPlayerItemDidPlayToEndTime,
-            object: item
-        )
+        let center = NotificationCenter.default
+        center.addObserver(context.coordinator, selector: #selector(Coordinator.ended), name: .AVPlayerItemDidPlayToEndTime, object: item)
+        center.addObserver(context.coordinator, selector: #selector(Coordinator.ended), name: .AVPlayerItemFailedToPlayToEndTime, object: item)
+        center.addObserver(context.coordinator, selector: #selector(Coordinator.resume), name: UIApplication.didBecomeActiveNotification, object: nil)
+        context.coordinator.player = player
         player.play()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { [weak coordinator = context.coordinator] in
+            coordinator?.finish()
+        }
         return view
     }
 
@@ -118,8 +125,24 @@ private struct BloomPlayer: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         var onEnd: () -> Void
+        weak var player: AVPlayer?
+        private var didFinish = false
         init(onEnd: @escaping () -> Void) { self.onEnd = onEnd }
-        @objc func ended() { onEnd() }
+        @objc func ended() { finish() }
+        @objc func resume() {
+            guard !didFinish else { return }
+            player?.play()
+        }
+        func finish() {
+            guard !didFinish else { return }
+            didFinish = true
+            let end = onEnd
+            if Thread.isMainThread {
+                end()
+            } else {
+                DispatchQueue.main.async(execute: end)
+            }
+        }
     }
 }
 
