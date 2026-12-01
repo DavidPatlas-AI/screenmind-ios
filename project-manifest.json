@@ -42,7 +42,9 @@
     "ScreenMind/UITestLaunch.swift",
     "ScreenMind/MemoryUnderstanding.swift",
     "ScreenMind/GalleryViews.swift",
-    "ScreenMind/DesignMotion.swift"
+    "ScreenMind/DesignMotion.swift",
+    "ScreenMind/BloomIcons.swift",
+    "ScreenMind/BloomSplash.swift"
   ],
   "shareFiles": [
     "Shared/Capture.swift",

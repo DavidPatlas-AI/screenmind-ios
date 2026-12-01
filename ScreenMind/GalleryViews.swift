@@ -115,7 +115,7 @@ struct MemoryGallery: View {
     private var search: some View {
         Button(action: onSearch) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                BloomGlyph(name: "IconSearch", side: 20)
                 Text("חפש או שאל את הזיכרון").foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
@@ -195,7 +195,7 @@ struct MemoryGallery: View {
                 }
                 .buttonStyle(.borderedProminent)
                 Button(action: onScan) {
-                    Label("סרוק צילומי מסך", systemImage: "photo.badge.magnifyingglass")
+                    Label { Text("סרוק צילומי מסך") } icon: { BloomGlyph(name: "IconScan", side: 18) }
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
@@ -234,8 +234,12 @@ struct MemoryPoster: View {
                     LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 6) {
                         if let pill = pillText {
-                            Text(pill).font(.caption.weight(.bold)).padding(.horizontal, 10).padding(.vertical, 4)
-                                .background(.white.opacity(0.92), in: Capsule()).foregroundStyle(NativeTheme.ink)
+                            HStack(spacing: 4) {
+                                BloomCategoryMark(label: pill, side: 16)
+                                Text(pill).font(.caption.weight(.bold))
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(.white.opacity(0.92), in: Capsule()).foregroundStyle(NativeTheme.ink)
                         }
                         Text(card.title).font(.title2.bold()).foregroundStyle(.white).lineLimit(2)
                         if !card.meta.isEmpty, !card.title.contains(card.meta) {
@@ -274,9 +278,12 @@ struct MemoryTile: View {
                     .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 Text(card.meta).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let pill = card.category ?? (capture.hasManualCollection ? capture.collection : nil) {
-                    Text(pill).font(.caption2.weight(.bold)).lineLimit(1)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(NativeTheme.mint, in: Capsule()).foregroundStyle(NativeTheme.accent)
+                    HStack(spacing: 4) {
+                        BloomCategoryMark(label: pill, side: 14)
+                        Text(pill).font(.caption2.weight(.bold)).lineLimit(1)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(NativeTheme.mint, in: Capsule()).foregroundStyle(NativeTheme.accent)
                 }
             }
             .padding(10)
@@ -385,7 +392,7 @@ struct AskMemoryView: View {
                     .onSubmit { ask(question) }
                     .accessibilityLabel("שאל את הזיכרון")
                 Button { ask(question) } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.title2)
+                    BloomGlyph(name: "IconSend", side: 28)
                 }
                 .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel("שלח שאלה")
@@ -545,7 +552,10 @@ struct CollectionsGalleryView: View {
                 .frame(width: 72)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.headline).foregroundStyle(NativeTheme.ink).lineLimit(1)
+                HStack(spacing: 6) {
+                    BloomCategoryMark(label: name, side: 22)
+                    Text(name).font(.headline).foregroundStyle(NativeTheme.ink).lineLimit(1)
+                }
                 Text(caption).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

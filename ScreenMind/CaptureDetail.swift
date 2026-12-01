@@ -105,7 +105,11 @@ struct CaptureDetail: View {
                         Button {
                             library.update(shownID) { $0.isFavorite.toggle() }
                         } label: {
-                            Label(capture.isFavorite ? "הסר ממועדפים" : "הוסף למועדפים", systemImage: capture.isFavorite ? "star.fill" : "star")
+                            Label {
+                                Text(capture.isFavorite ? "הסר ממועדפים" : "הוסף למועדפים")
+                            } icon: {
+                                BloomGlyph(name: "IconFavorite", side: 22).opacity(capture.isFavorite ? 1 : 0.45)
+                            }
                         }
                         .sensoryFeedback(.impact(weight: .light), trigger: capture.isFavorite)
                     }
@@ -138,11 +142,14 @@ struct CaptureDetail: View {
                 }
                 Button("בלי נושא") { library.update(capture.id) { MemoryCorrections.setContent(&$0, nil) } }
             } label: {
-                Text(shown?.categoryLabel ?? manual ?? "")
-                    .font(.caption.weight(.bold))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(NativeTheme.mint, in: Capsule())
-                    .foregroundStyle(NativeTheme.accent)
+                HStack(spacing: 4) {
+                    BloomCategoryMark(label: shown?.categoryLabel ?? manual ?? "", side: 16)
+                    Text(shown?.categoryLabel ?? manual ?? "")
+                        .font(.caption.weight(.bold))
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(NativeTheme.mint, in: Capsule())
+                .foregroundStyle(NativeTheme.accent)
             }
         }
     }

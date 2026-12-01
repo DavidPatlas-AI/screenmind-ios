@@ -45,7 +45,12 @@ final class ScreenMindUITests: XCTestCase {
     }
 
     func testDesignReelShowsTheHeroAndTheTopicMap() {
-        let app = launch(["-UITestSeed"])
+        let app = launch(["-UITestSeed", "-UITestSplash"])
+        let skip = app.buttons["דלג על הפתיח"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 6))
+        sleep(1)
+        snap("27-bloom-splash")
+        skip.tap()
         let source = app.buttons["שולחן אלון"]
         XCTAssertTrue(source.waitForExistence(timeout: 8))
         source.tap()
@@ -145,7 +150,7 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(app.buttons["הסר ממועדפים"].waitForExistence(timeout: 5))
         app.terminate()
 
-        let again = launch()
+        let again = launch(["-UITestSkipSplash"])
         XCTAssertTrue(again.buttons["שולחן אלון"].waitForExistence(timeout: 8))
         again.buttons["שולחן אלון"].tap()
         XCTAssertTrue(again.buttons["הסר ממועדפים"].waitForExistence(timeout: 8))

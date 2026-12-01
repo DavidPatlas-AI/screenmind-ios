@@ -222,6 +222,18 @@
 			"path" = "ScreenMind/DesignMotion.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"C239D52417FAFF43F1ADFFF0" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/BloomIcons.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B32011095E85472D10D34FF6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/BloomSplash.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"B9CE73AF3A86EDC68E13D1B3" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -287,6 +299,13 @@
 			"path" = "ScreenMind/tessdata";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"9524365DCAE6F1F0401C8A68" = {
+			"isa" = "PBXFileReference";
+			"name" = "Bloom";
+			"lastKnownFileType" = "folder";
+			"path" = "ScreenMind/Bloom";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"29BDD6188CEC16EE1B8AD40A" = {
 			"isa" = "PBXFileReference";
 			"name" = "hebrew-sample.png";
@@ -345,12 +364,15 @@
 				"B10BE5CC32CC5567EAAB1892",
 				"38CDDDB281B2F2F17EA2E5F9",
 				"83C5F2A00DE1C51E5B760519",
+				"C239D52417FAFF43F1ADFFF0",
+				"B32011095E85472D10D34FF6",
 				"B9CE73AF3A86EDC68E13D1B3",
 				"9CFEDFD379757D79B05746C6",
 				"B2A3E0E73A9373AE818313B2",
 				"E5DE98CB82B342A812918DA0",
 				"DF9D0E0479C31175E5892161",
 				"C5BB9D9C3912130D0D281A78",
+				"9524365DCAE6F1F0401C8A68",
 				"29BDD6188CEC16EE1B8AD40A",
 			);
 			"sourceTree" = "<group>";
@@ -722,6 +744,14 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "83C5F2A00DE1C51E5B760519";
 		};
+		"7BE2AC19222ABD97E0041A5B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C239D52417FAFF43F1ADFFF0";
+		};
+		"72BB17D2ED12E91A8B296E84" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "B32011095E85472D10D34FF6";
+		};
 		"470DBECE0012F216F8A2F29F" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -762,6 +792,8 @@
 				"C1A61681B4D56F08396AEBA0",
 				"ADA3736366536F28CB4779E3",
 				"6BC533412648900DB58FFA75",
+				"7BE2AC19222ABD97E0041A5B",
+				"72BB17D2ED12E91A8B296E84",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -785,6 +817,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "C5BB9D9C3912130D0D281A78";
 		};
+		"7E4593EEA846FC081D20677B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9524365DCAE6F1F0401C8A68";
+		};
 		"83AADB9322D2BD68DBBEEA58" = {
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -792,6 +828,7 @@
 				"F6112DEF5B7F964341B625FD",
 				"144F0EEE8B7F8429A6DAE5B4",
 				"6A72176AB86C50C405C33066",
+				"7E4593EEA846FC081D20677B",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};

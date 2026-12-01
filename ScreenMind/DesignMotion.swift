@@ -272,10 +272,14 @@ struct BloomEmpty: View {
                 .frame(width: 96, height: 72)
                 .rotationEffect(.degrees(8))
                 .offset(x: 24, y: lifted ? 4 : 8)
-            Image(systemName: symbol)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(NativeTheme.accent)
-                .offset(y: lifted ? -8 : 0)
+            Image("BloomMark")
+                .resizable()
+                .renderingMode(.original)
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .scaleEffect(lifted || reduce ? 1 : 0.92)
+                .rotationEffect(.degrees(lifted && !reduce ? 8 : 0))
+                .offset(y: lifted && !reduce ? -6 : 0)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 108)
@@ -357,9 +361,11 @@ private struct TopicRing: View {
                     .stroke(NativeTheme.accent.opacity(0.35), lineWidth: 1)
                     .frame(width: radius * 2, height: radius * 2)
                     .position(center)
-                Circle()
-                    .fill(NativeTheme.accent)
-                    .frame(width: 22, height: 22)
+                Image("BloomMark")
+                    .resizable()
+                    .renderingMode(.original)
+                    .scaledToFit()
+                    .frame(width: 36, height: 36)
                     .position(center)
                 ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
                     let angle = -Double.pi / 2 + (Double(index) / Double(topics.count)) * 2 * Double.pi
@@ -442,10 +448,7 @@ private struct TopicScene: UIViewRepresentable {
             orbit.name = "orbit"
             scene.rootNode.addChildNode(orbit)
 
-            let core = SCNSphere(radius: 0.18)
-            core.segmentCount = 24
-            core.materials = [Self.glow(dark: dark, strong: true)]
-            orbit.addChildNode(SCNNode(geometry: core))
+            orbit.addChildNode(Self.bloomCore())
 
             let count = max(topics.count, 1)
             for (index, topic) in topics.enumerated() {
@@ -509,6 +512,63 @@ private struct TopicScene: UIViewRepresentable {
             let named = [node.name, node.parent?.name].compactMap { $0 }.first { $0.hasPrefix("topic:") }
             guard let named else { return }
             onArrive(String(named.dropFirst("topic:".count)))
+        }
+
+        private static func bloomCore() -> SCNNode {
+            let holder = SCNNode()
+            let url = Bundle.main.url(forResource: "Bloom", withExtension: "usdz", subdirectory: "Bloom")
+            let scene = url.flatMap { try? SCNScene(url: $0, options: nil) }
+            guard let scene else {
+                let core = SCNSphere(radius: 0.18)
+                core.segmentCount = 16
+                core.materials = [glow(dark: false, strong: true)]
+                holder.addChildNode(SCNNode(geometry: core))
+                return holder
+            }
+            let bloom = scene.rootNode.clone()
+            bloom.name = "bloom"
+            let extent = Self.extent(of: bloom)
+            let fit: Float = extent > 0.001 ? 0.58 / extent : 0.28
+            bloom.scale = SCNVector3(fit, fit, fit)
+            holder.addChildNode(bloom)
+            bloom.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 18)))
+            let up = CGFloat(fit) * 1.08
+            bloom.runAction(.repeatForever(.sequence([
+                .scale(to: up, duration: 1.7),
+                .scale(to: CGFloat(fit), duration: 1.7)
+            ])))
+            return holder
+        }
+
+        private static func extent(of root: SCNNode) -> Float {
+            var minV = SCNVector3(Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+            var maxV = SCNVector3(-Float.greatestFiniteMagnitude, -Float.greatestFiniteMagnitude, -Float.greatestFiniteMagnitude)
+            var found = false
+            let visit: (SCNNode) -> Void = { node in
+                guard node.geometry != nil else { return }
+                found = true
+                let box = node.boundingBox
+                let xs: [Float] = [box.min.x, box.max.x]
+                let ys: [Float] = [box.min.y, box.max.y]
+                let zs: [Float] = [box.min.z, box.max.z]
+                for x in xs {
+                    for y in ys {
+                        for z in zs {
+                            let point = node.convertPosition(SCNVector3(x, y, z), to: root)
+                            minV.x = min(minV.x, point.x)
+                            minV.y = min(minV.y, point.y)
+                            minV.z = min(minV.z, point.z)
+                            maxV.x = max(maxV.x, point.x)
+                            maxV.y = max(maxV.y, point.y)
+                            maxV.z = max(maxV.z, point.z)
+                        }
+                    }
+                }
+            }
+            visit(root)
+            root.enumerateChildNodes { node, _ in visit(node) }
+            guard found else { return 1 }
+            return max(maxV.x - minV.x, max(maxV.y - minV.y, maxV.z - minV.z))
         }
 
         private static func glow(dark: Bool, strong: Bool) -> SCNMaterial {
