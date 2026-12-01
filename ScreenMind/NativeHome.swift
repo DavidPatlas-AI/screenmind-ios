@@ -44,7 +44,6 @@ struct NativeHome: View {
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .sensoryFeedback(.selection, trigger: tab)
-        .overlay { TabBarGlassSheen() }
         .overlay { FirstRunTour() }
         .overlay { BloomSplash() }
         .privacySensitive()
@@ -59,12 +58,7 @@ struct NativeHome: View {
                 }.accessibilityHidden(true)
             }
         }
-        .task { TodayBridge.schedule(library) }
-        .onChange(of: library.captures) { _, _ in TodayBridge.schedule(library) }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { TodayBridge.schedule(library) }
-        }
-        .onOpenURL { url in openLink(url) }
+        .modifier(InnovationHooks(selected: $selected, tab: $tab))
         .onChange(of: picker) { _, items in
             guard !items.isEmpty else { return }
             Task { await library.importPicker(items); picker = [] }
@@ -160,19 +154,6 @@ struct NativeHome: View {
             .padding(.bottom, 28)
             .background(NativeTheme.canvas)
             .modifier(TabSettle(active: tab == tag))
-    }
-
-    /// Links from the widget and the Live Activity: rembloom://capture/<id>, rembloom://today.
-    private func openLink(_ url: URL) {
-        guard url.scheme == "rembloom" else { return }
-        switch url.host {
-        case "capture":
-            if let capture = library.capture(url.lastPathComponent) { selected = capture } else { tab = 3 }
-        case "today":
-            tab = 3
-        default:
-            break
-        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -358,6 +339,39 @@ struct FirstRunTour: View {
                 .padding(.horizontal, 24)
                 .sensoryFeedback(.selection, trigger: step)
             }
+        }
+    }
+}
+
+/// The tab bar sheen, widget sync and deep links, kept out of `NativeHome.body`
+/// so the type checker does not time out on one long modifier chain.
+struct InnovationHooks: ViewModifier {
+    @EnvironmentObject private var library: NativeLibrary
+    @Environment(\.scenePhase) private var scenePhase
+    @Binding var selected: Capture?
+    @Binding var tab: Int
+
+    func body(content: Content) -> some View {
+        content
+            .overlay { TabBarGlassSheen() }
+            .task { TodayBridge.schedule(library) }
+            .onChange(of: library.captures) { _, _ in TodayBridge.schedule(library) }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { TodayBridge.schedule(library) }
+            }
+            .onOpenURL { url in openLink(url) }
+    }
+
+    /// Links from the widget and the Live Activity: rembloom://capture/<id>, rembloom://today.
+    private func openLink(_ url: URL) {
+        guard url.scheme == "rembloom" else { return }
+        switch url.host {
+        case "capture":
+            if let capture = library.capture(url.lastPathComponent) { selected = capture } else { tab = 3 }
+        case "today":
+            tab = 3
+        default:
+            break
         }
     }
 }
