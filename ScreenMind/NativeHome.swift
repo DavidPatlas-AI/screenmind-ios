@@ -22,10 +22,10 @@ struct NativeHome: View {
     var body: some View {
         TabView(selection: $tab) {
             tabPage(tag: 0) { gallery.toolbar { toolbar } }
-                .tabItem { Label("הזיכרון", systemImage: "house") }.tag(0)
+                .tabItem { Label { Text("הזיכרון") } icon: { BloomTabIcon(tab: 0, selected: tab == 0) } }.tag(0)
             tabPage(tag: 1) {
                 CollectionsGalleryView(open: { selected = $0 }, focus: $brainTopic).toolbar { toolbar }
-            }.tabItem { Label("האוספים", systemImage: "square.grid.2x2") }.tag(1)
+            }.tabItem { Label { Text("האוספים") } icon: { BloomTabIcon(tab: 1, selected: tab == 1) } }.tag(1)
             tabPage(tag: 2) {
                 AskMemoryView(
                     open: { selected = $0 },
@@ -36,15 +36,16 @@ struct NativeHome: View {
                         tab = 1
                     }
                 ).toolbar { toolbar }
-            }.tabItem { Label("המוח", systemImage: "sparkles") }.tag(2)
+            }.tabItem { Label { Text("המוח") } icon: { BloomTabIcon(tab: 2, selected: tab == 2) } }.tag(2)
             tabPage(tag: 3) {
                 TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
-            }.tabItem { Label("היום שלי", systemImage: "sun.max") }.tag(3)
+            }.tabItem { Label { Text("היום שלי") } icon: { BloomTabIcon(tab: 3, selected: tab == 3) } }.tag(3)
         }
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .sensoryFeedback(.selection, trigger: tab)
         .overlay { FirstRunTour() }
+        .overlay { BloomSplash() }
         .privacySensitive()
         .overlay {
             if scenePhase != .active {
@@ -154,12 +155,16 @@ struct NativeHome: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             PhotosPicker(selection: $picker, maxSelectionCount: 20, matching: .images, preferredItemEncoding: .current) {
-                Label("שמור צילומים", systemImage: "plus").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                Label { Text("שמור צילומים") } icon: { BloomGlyph(name: "IconAdd", side: 22) }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
             }.disabled(library.busy || library.albumScan.status == .running)
         }
         ToolbarItem(placement: .topBarLeading) {
             Button { settings = true } label: {
-                Label("הגדרות ופרטיות", systemImage: "slider.horizontal.3").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                Label { Text("הגדרות ופרטיות") } icon: { BloomGlyph(name: "IconSettings", side: 22) }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
             }
         }
     }

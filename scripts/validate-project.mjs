@@ -36,6 +36,14 @@ for(const name of new Set([...manifest.appFiles,...manifest.shareFiles,...manife
  while(i<swift.length){
   if(swift.slice(i,i+2)==="//"){i=swift.indexOf("\n",i);if(i<0)break;continue;}
   if(swift.slice(i,i+2)==="/*"){const end=swift.indexOf("*/",i+2);assert.ok(end>=0);i=end+2;continue;}
+  let hashes=0;while(swift[i+hashes]==="#")hashes++;
+  if((hashes>0&&swift[i+hashes]==='"')||swift.startsWith('"""',i)){
+   const quotes=swift.startsWith('"""',i+hashes)?3:1;
+   const close='"'.repeat(quotes)+"#".repeat(hashes);
+   const end=swift.indexOf(close,i+hashes+quotes);
+   assert.ok(end>=0,name+" has an unclosed string");
+   i=end+close.length;continue;
+  }
   if(swift[i]==='"'){i++;while(i<swift.length){if(swift[i]==="\\"){i+=2;continue;}if(swift[i++]==='"')break;}continue;}
   const char=swift[i++];if("{([".includes(char))stack.push(char);if("})]".includes(char))assert.equal(stack.pop(),{"}":"{",")":"(","]":"["}[char],name+" has unbalanced delimiters");
  }

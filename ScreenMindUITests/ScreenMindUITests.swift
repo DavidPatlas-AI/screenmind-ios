@@ -45,7 +45,12 @@ final class ScreenMindUITests: XCTestCase {
     }
 
     func testDesignReelShowsTheHeroAndTheTopicMap() {
-        let app = launch(["-UITestSeed"])
+        let app = launch(["-UITestSeed", "-UITestSplash"])
+        let skip = app.buttons["דלג על הפתיח"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 6))
+        sleep(1)
+        snap("27-bloom-splash")
+        skip.tap()
         let source = app.buttons["שולחן אלון"]
         XCTAssertTrue(source.waitForExistence(timeout: 8))
         source.tap()
@@ -145,7 +150,7 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(app.buttons["הסר ממועדפים"].waitForExistence(timeout: 5))
         app.terminate()
 
-        let again = launch()
+        let again = launch(["-UITestSkipSplash"])
         XCTAssertTrue(again.buttons["שולחן אלון"].waitForExistence(timeout: 8))
         again.buttons["שולחן אלון"].tap()
         XCTAssertTrue(again.buttons["הסר ממועדפים"].waitForExistence(timeout: 8))
@@ -232,7 +237,9 @@ final class ScreenMindUITests: XCTestCase {
             if y < 180 { app.swipeDown() } else { app.swipeUp() }
         }
         selectJunk.tap()
+        XCTAssertTrue(app.buttons["נקה את מה שבלי טקסט"].waitForExistence(timeout: 5))
         let chosen = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@)", "נבחר", "לא נבחר")).firstMatch
+        for _ in 0..<6 where !chosen.exists { app.swipeUp() }
         XCTAssertTrue(chosen.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["מחק את הבחירה מתמונות"].exists)
         app.buttons["ייצא ובדוק עותק לפני פינוי"].tap()

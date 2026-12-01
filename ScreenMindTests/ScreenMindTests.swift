@@ -1,3 +1,4 @@
+import SceneKit
 import XCTest
 import UIKit
 @testable import ScreenMind
@@ -1466,5 +1467,31 @@ import UIKit
         XCTAssertEqual(cards.filter { $0.category == nil }.count, 340)
         XCTAssertTrue(library.allSatisfy { MemoryReading.collectionKeys($0).contains("רעיונות פתוחים") == false })
         XCTAssertEqual(library.map { MemoryReading.present($0).title }, cards.map(\.title))
+    }
+
+    func testBloomIconsCoverEveryCategoryAndTheSplashHonorsMotion() {
+        for kind in ContentKind.allCases {
+            XCTAssertNotNil(BloomIcon.asset(forCategory: kind.categoryLabel), kind.rawValue)
+        }
+        XCTAssertNil(BloomIcon.asset(forCategory: "הבית"))
+        let bundle = Bundle(for: NativeLibrary.self)
+        for name in BloomIcon.assetNames {
+            XCTAssertNotNil(UIImage(named: name, in: bundle, compatibleWith: nil), name)
+        }
+        let bloom = bundle.url(forResource: "Bloom", withExtension: "usdz", subdirectory: "Bloom")
+        XCTAssertNotNil(bloom)
+        XCTAssertNotNil(try? SCNScene(url: try XCTUnwrap(bloom), options: nil))
+        XCTAssertNotNil(bundle.url(forResource: "bloom-splash-light", withExtension: "mp4", subdirectory: "Bloom"))
+        XCTAssertNotNil(bundle.url(forResource: "bloom-splash-dark", withExtension: "mp4", subdirectory: "Bloom"))
+        BloomSplashGate.finished = false
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: true, lowPower: false, arguments: []), .still)
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: false, lowPower: true, arguments: []), .still)
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: false, lowPower: false, arguments: []), .video)
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: false, lowPower: false, arguments: ["-UITestSeed"]), .hidden)
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: true, lowPower: false, arguments: ["-UITestSplash"]), .still)
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: false, lowPower: false, arguments: ["-UITestSplash", "-UITestReduceMotion"]), .still)
+        BloomSplashGate.finished = true
+        XCTAssertEqual(BloomSplashGate.mode(reduceMotion: false, lowPower: false, arguments: []), .hidden)
+        BloomSplashGate.finished = false
     }
 }
