@@ -234,10 +234,52 @@
 			"path" = "ScreenMind/BloomSplash.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"502B89E0E8BB09660E597F21" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/LiquidGlass.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"689196FCAEC6F7CD9C28985A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/MemoryGarden.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"8923B740766600FF0B502100" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/DepthTimeline.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"C804C0A6301FA6EF5A4C838C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/SmartSearch.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"00035AAF133F4AC5B5457808" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMind/TodayBridge.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"41E2852E1E3A083ECF8B1C3A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Shared/TodaySnapshot.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"B9CE73AF3A86EDC68E13D1B3" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "ShareExtension/ShareViewController.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"4590641A5ED0007919FD115D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Widgets/RembloomWidgets.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
 		"9CFEDFD379757D79B05746C6" = {
@@ -264,6 +306,13 @@
 			"explicitFileType" = "wrapper.app-extension";
 			"includeInIndex" = 0;
 			"path" = "ScreenMindShare.appex";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"11CCD11CA23233DB1CCE577A" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.app-extension";
+			"includeInIndex" = 0;
+			"path" = "RembloomWidgets.appex";
 			"sourceTree" = "BUILT_PRODUCTS_DIR";
 		};
 		"2575FB183BBE9E8DC0A575BE" = {
@@ -319,6 +368,7 @@
 			"children" = (
 				"A75D4156AB12D3673D346ABA",
 				"9BF20AE84B2C8D547EB5A34D",
+				"11CCD11CA23233DB1CCE577A",
 				"2575FB183BBE9E8DC0A575BE",
 				"CB64EC8624C416E32B8215F2",
 			);
@@ -366,7 +416,14 @@
 				"83C5F2A00DE1C51E5B760519",
 				"C239D52417FAFF43F1ADFFF0",
 				"B32011095E85472D10D34FF6",
+				"502B89E0E8BB09660E597F21",
+				"689196FCAEC6F7CD9C28985A",
+				"8923B740766600FF0B502100",
+				"C804C0A6301FA6EF5A4C838C",
+				"00035AAF133F4AC5B5457808",
+				"41E2852E1E3A083ECF8B1C3A",
 				"B9CE73AF3A86EDC68E13D1B3",
+				"4590641A5ED0007919FD115D",
 				"9CFEDFD379757D79B05746C6",
 				"B2A3E0E73A9373AE818313B2",
 				"E5DE98CB82B342A812918DA0",
@@ -394,6 +451,15 @@
 				);
 			};
 		};
+		"1155FADE300D23984B9B4C9B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "11CCD11CA23233DB1CCE577A";
+			"settings" = {
+				"ATTRIBUTES" = (
+					"RemoveHeadersOnCopy",
+				);
+			};
+		};
 		"8E83243EA4625482521AF53C" = {
 			"isa" = "PBXCopyFilesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -402,6 +468,7 @@
 			"name" = "Embed App Extensions";
 			"files" = (
 				"6DF0AE76F566470A58B38461",
+				"1155FADE300D23984B9B4C9B",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -536,6 +603,133 @@
 				"FD48D75505690F839A2FFA0F",
 				"5D6048A162B53267A9073973",
 				"B4140BED18FEB28FF7889B5E",
+			);
+			"buildRules" = (
+
+			);
+			"dependencies" = (
+
+			);
+		};
+		"FA3679D9DBE85F4FCFB09DAD" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Debug";
+			"buildSettings" = {
+				"SWIFT_VERSION" = "5.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SDKROOT" = "iphoneos";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SWIFT_STRICT_CONCURRENCY" = "minimal";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.screenmind.next.widgets";
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"INFOPLIST_FILE" = "Widgets/Info.plist";
+				"CODE_SIGN_ENTITLEMENTS" = "Widgets/RembloomWidgets.entitlements";
+				"APPLICATION_EXTENSION_API_ONLY" = "YES";
+				"SKIP_INSTALL" = "YES";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf";
+				"ENABLE_TESTABILITY" = "YES";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+			};
+		};
+		"EA542CC26FE964FCD683B695" = {
+			"isa" = "XCBuildConfiguration";
+			"name" = "Release";
+			"buildSettings" = {
+				"SWIFT_VERSION" = "5.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SDKROOT" = "iphoneos";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SWIFT_STRICT_CONCURRENCY" = "minimal";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "app.screenmind.next.widgets";
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"INFOPLIST_FILE" = "Widgets/Info.plist";
+				"CODE_SIGN_ENTITLEMENTS" = "Widgets/RembloomWidgets.entitlements";
+				"APPLICATION_EXTENSION_API_ONLY" = "YES";
+				"SKIP_INSTALL" = "YES";
+				"LD_RUNPATH_SEARCH_PATHS" = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
+				"SWIFT_COMPILATION_MODE" = "wholemodule";
+			};
+		};
+		"2639683CB37735AB0E50FA84" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"FA3679D9DBE85F4FCFB09DAD",
+				"EA542CC26FE964FCD683B695",
+			);
+			"defaultConfigurationIsVisible" = 0;
+			"defaultConfigurationName" = "Release";
+		};
+		"9A18E2B77BE152BA203A5432" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0FC1205A42E797252840533B";
+		};
+		"0DC1552A7AAC152096DA4C6D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A3491A99DBD2A5A75C0A70EB";
+		};
+		"4F818358AC1DDFCE9C24E76A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "28779F834F1B1400EFE81585";
+		};
+		"9498817EF869BCC1B397C238" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "41E2852E1E3A083ECF8B1C3A";
+		};
+		"E2702053E33D17478999E5BC" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4590641A5ED0007919FD115D";
+		};
+		"344421427281296B75CD9922" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = (
+				"9A18E2B77BE152BA203A5432",
+				"0DC1552A7AAC152096DA4C6D",
+				"4F818358AC1DDFCE9C24E76A",
+				"9498817EF869BCC1B397C238",
+				"E2702053E33D17478999E5BC",
+			);
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"5BBD29F16D1496559E67A468" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = (
+
+			);
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"C5D183EBCEB0205602AC47A3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DF9D0E0479C31175E5892161";
+		};
+		"A19EBD4978CE7B8328E15157" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = 2147483647;
+			"files" = (
+				"C5D183EBCEB0205602AC47A3",
+			);
+			"runOnlyForDeploymentPostprocessing" = 0;
+		};
+		"1C7DB4D7BBEBEB4E2FE896E0" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "RembloomWidgets";
+			"productName" = "RembloomWidgets";
+			"productType" = "com.apple.product-type.app-extension";
+			"productReference" = "11CCD11CA23233DB1CCE577A";
+			"buildConfigurationList" = "2639683CB37735AB0E50FA84";
+			"buildPhases" = (
+				"344421427281296B75CD9922",
+				"5BBD29F16D1496559E67A468",
+				"A19EBD4978CE7B8328E15157",
 			);
 			"buildRules" = (
 
@@ -752,6 +946,30 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "B32011095E85472D10D34FF6";
 		};
+		"F9CAF1E122CE622745D759BC" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "502B89E0E8BB09660E597F21";
+		};
+		"DBA7AB3619E70FDE6DC5732D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "689196FCAEC6F7CD9C28985A";
+		};
+		"489CBF00949DB253E07BF30D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8923B740766600FF0B502100";
+		};
+		"D4BB594824FD1B599BA3CB8F" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C804C0A6301FA6EF5A4C838C";
+		};
+		"8D74C34D21A2B7D705F15C78" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "00035AAF133F4AC5B5457808";
+		};
+		"A4BF781A8C8255E8E50EB5F7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "41E2852E1E3A083ECF8B1C3A";
+		};
 		"470DBECE0012F216F8A2F29F" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -794,6 +1012,12 @@
 				"6BC533412648900DB58FFA75",
 				"7BE2AC19222ABD97E0041A5B",
 				"72BB17D2ED12E91A8B296E84",
+				"F9CAF1E122CE622745D759BC",
+				"DBA7AB3619E70FDE6DC5732D",
+				"489CBF00949DB253E07BF30D",
+				"D4BB594824FD1B599BA3CB8F",
+				"8D74C34D21A2B7D705F15C78",
+				"A4BF781A8C8255E8E50EB5F7",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -844,6 +1068,18 @@
 			"target" = "055625396203000B57D3F610";
 			"targetProxy" = "7841EE2DF9870C69B9BC44B0";
 		};
+		"301F25F0327082CC7859D144" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "9DE16DD74F3D4ACF0A5101CC";
+			"proxyType" = 1;
+			"remoteGlobalIDString" = "1C7DB4D7BBEBEB4E2FE896E0";
+			"remoteInfo" = "RembloomWidgets";
+		};
+		"0194BF2473323B35352813FF" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "1C7DB4D7BBEBEB4E2FE896E0";
+			"targetProxy" = "301F25F0327082CC7859D144";
+		};
 		"FE0289A217903CA7910059BF" = {
 			"isa" = "PBXNativeTarget";
 			"name" = "ScreenMind";
@@ -862,6 +1098,7 @@
 			);
 			"dependencies" = (
 				"EFCA12AAD0B9AE12F6F10212",
+				"0194BF2473323B35352813FF",
 			);
 			"packageProductDependencies" = (
 				"C30F983361927A194829ED83",
@@ -1159,6 +1396,14 @@
 							};
 						};
 					};
+					"1C7DB4D7BBEBEB4E2FE896E0" = {
+						"CreatedOnToolsVersion" = "16.0";
+						"SystemCapabilities" = {
+							"com.apple.ApplicationGroups.iOS" = {
+								"enabled" = 1;
+							};
+						};
+					};
 					"653D801C27E3BF3AF30657C0" = {
 						"CreatedOnToolsVersion" = "16.0";
 						"TestTargetID" = "FE0289A217903CA7910059BF";
@@ -1188,6 +1433,7 @@
 			"targets" = (
 				"FE0289A217903CA7910059BF",
 				"055625396203000B57D3F610",
+				"1C7DB4D7BBEBEB4E2FE896E0",
 				"653D801C27E3BF3AF30657C0",
 				"6D71C849EE0E2A2DCDF65E22",
 			);

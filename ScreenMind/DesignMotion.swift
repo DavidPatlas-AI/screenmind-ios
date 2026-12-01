@@ -227,8 +227,13 @@ final class DeviceTilt: ObservableObject {
             guard let self, let data else { return }
             let roll = CGFloat(max(-0.3, min(0.3, data.attitude.roll)))
             let pitch = CGFloat(max(-0.3, min(0.3, data.attitude.pitch)))
-            self.roll = self.roll * 0.86 + roll * 0.14
-            self.pitch = self.pitch * 0.86 + pitch * 0.14
+            let nextRoll = self.roll * 0.86 + roll * 0.14
+            let nextPitch = self.pitch * 0.86 + pitch * 0.14
+            // Every glass sheen observes this object. Skip sub-pixel changes so a
+            // phone resting on a table does not redraw the screen 30 times a second.
+            guard abs(nextRoll - self.roll) > 0.0015 || abs(nextPitch - self.pitch) > 0.0015 else { return }
+            self.roll = nextRoll
+            self.pitch = nextPitch
         }
     }
 

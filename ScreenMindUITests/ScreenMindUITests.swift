@@ -268,4 +268,48 @@ final class ScreenMindUITests: XCTestCase {
         let headline = app.staticTexts["2 צילומים חדשים נשמרו במוח."]
         XCTAssertTrue(headline.waitForNonExistence(timeout: 5))
     }
+
+    func testInnovationWaveGardenSearchAndTimeline() {
+        let app = launch(["-UITestSeed"])
+        XCTAssertTrue(app.buttons["שולחן אלון"].waitForExistence(timeout: 8))
+        snap("30-home-liquid-glass")
+        let timeline = app.descendants(matching: .any).matching(identifier: "home.timeline").firstMatch
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.tap()
+        let stack = app.descendants(matching: .any).matching(identifier: "timeline.stack").firstMatch
+        XCTAssertTrue(stack.waitForExistence(timeout: 6))
+        sleep(1)
+        snap("31-depth-timeline")
+        stack.swipeUp()
+        sleep(1)
+        snap("32-depth-timeline-travel")
+
+        app.tabBars.buttons["המוח"].tap()
+        let enter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "היכנס לנושא")).firstMatch
+        XCTAssertTrue(enter.waitForExistence(timeout: 6))
+        sleep(2)
+        snap("33-memory-garden")
+        let example = app.descendants(matching: .any).matching(identifier: "ask.smartExample").firstMatch
+        for _ in 0..<4 where !(example.exists && example.isHittable) { app.swipeUp() }
+        XCTAssertTrue(example.waitForExistence(timeout: 5))
+        example.tap()
+        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "מצאתי")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 15))
+        sleep(2)
+        app.swipeUp()
+        snap("34-smart-search-why")
+    }
+
+    func testInnovationWaveInDarkMode() {
+        let app = launch(["-UITestSeed", "-UITestDark"])
+        XCTAssertTrue(app.buttons["שולחן אלון"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["המוח"].tap()
+        let enter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "היכנס לנושא")).firstMatch
+        XCTAssertTrue(enter.waitForExistence(timeout: 6))
+        sleep(2)
+        snap("35-memory-garden-dark")
+        app.tabBars.buttons["היום שלי"].tap()
+        sleep(1)
+        snap("36-today-glass-dark")
+    }
 }

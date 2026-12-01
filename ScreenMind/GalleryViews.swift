@@ -53,6 +53,7 @@ struct MemoryGallery: View {
                 } else {
                     header
                     search
+                    if library.active.count > 1 { timelineEntry }
                     if !chips.isEmpty { chipRow }
                     if let insight = MemoryInsights.make(from: library.captures) {
                         insightCard(insight)
@@ -121,12 +122,41 @@ struct MemoryGallery: View {
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .liquidGlass(cornerRadius: 16, interactive: true)
             .depthCard(radius: 16)
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityIdentifier("home.memoryChat")
         .accessibilityLabel("חפש או שאל את הזיכרון")
+    }
+
+    private var timelineEntry: some View {
+        NavigationLink {
+            DepthTimelineView(onAsk: onAsk)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(.title3)
+                    .foregroundStyle(NativeTheme.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("מסע בזמן").font(.subheadline.weight(.semibold)).foregroundStyle(NativeTheme.ink)
+                    Text("הזיכרונות בעומק, לפי חודשים").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .liquidGlass(cornerRadius: 16, tint: NativeTheme.accent, interactive: true)
+            .depthCard(radius: 16)
+        }
+        .buttonStyle(DepthPressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("מסע בזמן, ציר תלת־ממדי של הזיכרונות")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("home.timeline")
     }
 
     private var chipRow: some View {
@@ -171,8 +201,8 @@ struct MemoryGallery: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(18)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .background(NativeTheme.mint.opacity(0.72), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .liquidGlass(cornerRadius: 22, tint: NativeTheme.accent)
+            .background(NativeTheme.mint.opacity(0.55), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .depthCard(radius: 22)
         }
         .buttonStyle(DepthPressStyle())
@@ -287,7 +317,7 @@ struct MemoryTile: View {
                 }
             }
             .padding(10)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .liquidGlass(cornerRadius: 20)
             .depthCard(radius: 20)
         }
         .buttonStyle(DepthPressStyle())
@@ -330,7 +360,11 @@ struct AskMemoryView: View {
         let id = UUID()
         let question: String
         let answer: MemoryAnswer
+        var smart: SmartSearchResult?
+        var searching: Bool
     }
+
+    private static let smartExample = "המתכון עם הבצק של אמא"
 
     var body: some View {
         ScrollView {
@@ -344,7 +378,11 @@ struct AskMemoryView: View {
                         Text("אחרי הסריקה אפשר לשאול על מה שנשמר. החיפוש נשאר במכשיר.")
                     }
                 } else {
-                    TopicConstellation(topics: TopicStars.make(from: library.captures), onSelect: onOpenTopic)
+                    MemoryGardenView(
+                        flowers: MemoryGarden.flowers(from: library.captures),
+                        total: library.active.count,
+                        onSelect: onOpenTopic
+                    )
                     ChipWrap(rtl: layoutDirection == .rightToLeft) {
                         ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
                             Button { ask(suggestion) } label: {
@@ -355,16 +393,56 @@ struct AskMemoryView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    Button { ask(Self.smartExample) } label: {
+                        Label {
+                            Text("נסה חיפוש חופשי: „\(Self.smartExample)“")
+                                .multilineTextAlignment(.leading)
+                        } icon: {
+                            Image(systemName: "sparkle.magnifyingglass")
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(NativeTheme.ink)
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .liquidGlass(cornerRadius: 16, tint: NativeTheme.accent, interactive: true)
+                    }
+                    .buttonStyle(DepthPressStyle())
+                    .accessibilityIdentifier("ask.smartExample")
                     ForEach(turns) { turn in
                         Text(turn.question)
                             .padding(.horizontal, 14).padding(.vertical, 10)
                             .background(NativeTheme.accent, in: RoundedRectangle(cornerRadius: 18))
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(turn.answer.sentence).font(.body).foregroundStyle(NativeTheme.ink)
-                        ForEach(turn.answer.ids, id: \.self) { id in
-                            if let capture = library.capture(id) {
-                                AskRow(capture: capture) { open(capture) }
+                        Text(sentence(for: turn)).font(.body).foregroundStyle(NativeTheme.ink)
+                        if turn.searching {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("מחפש לפי מילים, כוונה ומשמעות, כאן במכשיר…")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                        if let smart = turn.smart, !smart.hits.isEmpty {
+                            Text(smart.semantic ? "למה זה נמצא · כולל דמיון במשמעות" : "למה זה נמצא")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(NativeTheme.accent)
+                            ForEach(Array(smart.hits.prefix(8))) { hit in
+                                if let capture = library.capture(hit.id) {
+                                    SmartResultRow(capture: capture, hit: hit) { open(capture) }
+                                }
+                            }
+                            if !smart.missing.isEmpty {
+                                Text("לא מצאתי בצילומים אזכור של " + smart.missing.map { "„" + $0 + "“" }.joined(separator: ", ") + ". ייתכן שזה לא כתוב בצילום עצמו.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } else if !turn.searching {
+                            ForEach(turn.answer.ids, id: \.self) { id in
+                                if let capture = library.capture(id) {
+                                    AskRow(capture: capture) { open(capture) }
+                                }
                             }
                         }
                         if let suggestion = turn.answer.suggestion {
@@ -386,7 +464,7 @@ struct AskMemoryView: View {
         .background(NativeTheme.canvas)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
-                TextField("שאל את הזיכרון…", text: $question)
+                TextField("שאל או חפש חופשי…", text: $question)
                     .textFieldStyle(.plain)
                     .submitLabel(.send)
                     .onSubmit { ask(question) }
@@ -399,7 +477,7 @@ struct AskMemoryView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.regularMaterial, in: Capsule())
+            .liquidGlassCapsule(interactive: true)
             .depthCard(radius: 24)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
@@ -421,9 +499,27 @@ struct AskMemoryView: View {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let answer = MemoryAsk.answer(question: text, captures: library.captures)
-        turns.append(AskTurn(question: text, answer: answer))
+        // "What did I save lately" is a list by date, not a search.
+        let wantsSmart = !text.contains("לאחרונה")
+        let turn = AskTurn(question: text, answer: answer, smart: nil, searching: wantsSmart)
+        turns.append(turn)
         question = ""
         note = ""
+        guard wantsSmart else { return }
+        let snapshot = library.captures
+        let id = turn.id
+        Task {
+            let result = await SmartSearchEngine.shared.search(text, captures: snapshot)
+            guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
+            turns[index].smart = result
+            turns[index].searching = false
+        }
+    }
+
+    private func sentence(for turn: AskTurn) -> String {
+        guard let smart = turn.smart, !smart.hits.isEmpty else { return turn.answer.sentence }
+        if smart.hits.count == 1 { return "מצאתי צילום אחד שמתאים." }
+        return "מצאתי \(smart.hits.count) צילומים שמתאימים, מהקרוב ביותר."
     }
 }
 
@@ -446,13 +542,75 @@ private struct AskRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .liquidGlass(cornerRadius: 18)
             .depthCard(radius: 18)
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// A search result that shows its evidence: the matched line and the reasons.
+private struct SmartResultRow: View {
+    @EnvironmentObject private var library: NativeLibrary
+    let capture: Capture
+    let hit: SmartHit
+    let action: () -> Void
+    private var card: MemoryCard { MemoryReading.present(capture) }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .top, spacing: 12) {
+                MemoryPhoto(capture: capture, height: 72)
+                    .frame(width: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(card.title).font(.headline).foregroundStyle(NativeTheme.ink).lineLimit(2)
+                    if let snippet = hit.snippet {
+                        Text(highlighted(snippet))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(hit.reasons.prefix(3))) { reason in
+                            Label(reason.text, systemImage: reason.symbol)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(NativeTheme.accent)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .liquidGlass(cornerRadius: 18)
+            .depthCard(radius: 18)
+        }
+        .buttonStyle(DepthPressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.title)
+        .accessibilityValue("למה זה נמצא: " + hit.reasons.map(\.text).joined(separator: ". "))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func highlighted(_ text: String) -> AttributedString {
+        var output = AttributedString(text)
+        let accent: Color = NativeTheme.accent
+        for term in hit.highlight where term.count >= 2 {
+            for form in SmartLexicon.displayForms(term) {
+                var start = output.startIndex
+                while start < output.endIndex,
+                      let range = output[start...].range(of: form, options: [.caseInsensitive, .diacriticInsensitive]) {
+                    output[range].foregroundColor = accent
+                    output[range].inlinePresentationIntent = .stronglyEmphasized
+                    start = range.upperBound
+                }
+            }
+        }
+        return output
     }
 }
 
@@ -562,7 +720,7 @@ struct CollectionsGalleryView: View {
             Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
         }
         .padding(12)
-        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .liquidGlass(cornerRadius: 20)
         .depthCard(radius: 20)
     }
 }
@@ -662,6 +820,7 @@ struct TodayMemoryView: View {
             HStack {
                 Button("לא עכשיו") {
                     library.update(capture.id) { MemoryCorrections.setAction(&$0, id: action.id, status: .dismissed) }
+                    endLive(capture, action)
                 }
                 .buttonStyle(.bordered)
                 Button("שמור להמשך") {
@@ -671,11 +830,44 @@ struct TodayMemoryView: View {
                 .buttonStyle(.borderedProminent)
             }
             .font(.subheadline)
+            if LiveReminder.available {
+                liveMenu(TodayPlanner.item(capture: capture, action: action))
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .liquidGlass(cornerRadius: 18)
         .depthCard(radius: 18)
+    }
+
+    /// Starts a countdown on the lock screen and in the Dynamic Island.
+    private func liveMenu(_ item: TodayItem) -> some View {
+        Menu {
+            Button("בעוד 15 דקות") { startLive(item, minutes: 15) }
+            Button("בעוד שעה") { startLive(item, minutes: 60) }
+            Button("בעוד 3 שעות") { startLive(item, minutes: 180) }
+        } label: {
+            Label(LiveReminder.isRunning(itemID: item.id) ? "תזכורת חיה פועלת" : "תזכורת חיה", systemImage: "bell.badge")
+                .font(.subheadline)
+                .frame(minHeight: 36)
+        }
+        .buttonStyle(.bordered)
+        .tint(NativeTheme.accent)
+        .accessibilityHint("מציגה ספירה לאחור במסך הנעול וב־Dynamic Island")
+    }
+
+    private func startLive(_ item: TodayItem, minutes: Int) {
+        do {
+            try LiveReminder.start(item, minutes: minutes)
+            note = "התזכורת מופיעה עכשיו במסך הנעול וב־Dynamic Island."
+        } catch {
+            note = "לא הצלחתי להפעיל תזכורת חיה. אפשר לאפשר פעילויות חיות בהגדרות האייפון."
+        }
+    }
+
+    private func endLive(_ capture: Capture, _ action: SuggestedAction) {
+        let id = TodayPlanner.item(capture: capture, action: action).id
+        Task { await LiveReminder.end(itemID: id) }
     }
 
     private func cookGroup(_ group: TodayGroup) -> some View {
@@ -711,7 +903,7 @@ struct TodayMemoryView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .liquidGlass(cornerRadius: 18)
         .depthCard(radius: 18)
         .sensoryFeedback(.impact(weight: .light), trigger: note)
     }

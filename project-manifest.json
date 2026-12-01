@@ -4,6 +4,7 @@
   "projectID": "9DE16DD74F3D4ACF0A5101CC",
   "appID": "FE0289A217903CA7910059BF",
   "shareID": "055625396203000B57D3F610",
+  "widgetID": "1C7DB4D7BBEBEB4E2FE896E0",
   "testID": "653D801C27E3BF3AF30657C0",
   "uiTestID": "6D71C849EE0E2A2DCDF65E22",
   "appFiles": [
@@ -44,13 +45,26 @@
     "ScreenMind/GalleryViews.swift",
     "ScreenMind/DesignMotion.swift",
     "ScreenMind/BloomIcons.swift",
-    "ScreenMind/BloomSplash.swift"
+    "ScreenMind/BloomSplash.swift",
+    "ScreenMind/LiquidGlass.swift",
+    "ScreenMind/MemoryGarden.swift",
+    "ScreenMind/DepthTimeline.swift",
+    "ScreenMind/SmartSearch.swift",
+    "ScreenMind/TodayBridge.swift",
+    "Shared/TodaySnapshot.swift"
   ],
   "shareFiles": [
     "Shared/Capture.swift",
     "Shared/Vault.swift",
     "Shared/SpacePrompt.swift",
     "ShareExtension/ShareViewController.swift"
+  ],
+  "widgetFiles": [
+    "Shared/Capture.swift",
+    "Shared/Vault.swift",
+    "Shared/SpacePrompt.swift",
+    "Shared/TodaySnapshot.swift",
+    "Widgets/RembloomWidgets.swift"
   ],
   "testFiles": [
     "ScreenMindTests/ScreenMindTests.swift"

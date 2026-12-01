@@ -37,6 +37,7 @@ on:
       - screenmind-v5-beta-candidate
       - cursor/phase1-memory-gallery-0c8d
       - cursor/rembloom-3d-mark-0c8d
+      - feature/innovation-wave
 permissions:
   contents: read
 concurrency:
