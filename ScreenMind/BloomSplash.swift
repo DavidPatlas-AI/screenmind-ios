@@ -11,7 +11,9 @@ enum BloomSplashGate {
         let automated = arguments.contains("-UITestSeed") || arguments.contains("-UITestReset")
             || arguments.contains("-UITestTour") || arguments.contains("-UITestSkipSplash")
         if splash {
-            return (reduceMotion || arguments.contains("-UITestReduceMotion")) ? .still : .video
+            // The design reel looks for the skip button after launch returns.
+            // A playing video keeps the app busy until the splash is already gone.
+            return .still
         }
         if automated || finished { return .hidden }
         if reduceMotion || lowPower { return .still }
@@ -44,6 +46,7 @@ struct BloomSplash: View {
                         .frame(maxWidth: 460)
                         .accessibilityHidden(true)
                         .onAppear {
+                            guard !ProcessInfo.processInfo.arguments.contains("-UITestSplash") else { return }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { dismiss() }
                         }
                 } else if let url = videoURL {
