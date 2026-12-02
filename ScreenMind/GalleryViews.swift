@@ -503,26 +503,28 @@ struct AskMemoryView: View {
                         brainMode("תובנות", on: !showMap) { showMap = false }
                     }
                     if !MemoryAsk.suggestions(for: library.captures).isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
-                                    Button { ask(suggestion) } label: {
-                                        Text(suggestion).font(.subheadline).lineLimit(1)
+                        GeometryReader { geo in
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
+                                        Button { ask(suggestion) } label: {
+                                            Text(suggestion).font(.subheadline).lineLimit(1)
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .tint(NativeTheme.lime)
                                     }
-                                    .buttonStyle(.bordered)
-                                    .tint(NativeTheme.lime)
                                 }
+                                .padding(.horizontal, 2)
                             }
-                            .padding(.horizontal, 2)
+                            .frame(width: geo.size.width, alignment: .leading)
                         }
-                        .containerRelativeFrame(.horizontal)
+                        .frame(height: 44)
                     }
                     if showMap {
                         NeuralMap(model: model, focusID: focus?.id) { node in
                             focus = node
                         }
-                        .frame(height: 360)
-                        .modifier(ParallaxTilt())
+                        .frame(height: 320)
                     }
                 }
                 if library.active.isEmpty {

@@ -260,31 +260,30 @@ struct NeuralMap: View {
             RadialGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.42).opacity(0.55), .clear], center: .center, startRadius: 10, endRadius: 220)
                 .allowsHitTesting(false)
             GeometryReader { proxy in
-                let phaseView = quiet
-                    ? AnyView(stage(size: proxy.size, phase: 0, quiet: true))
-                    : AnyView(TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+                if quiet {
+                    stage(size: proxy.size, phase: 0, quiet: true)
+                } else {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
                         stage(size: proxy.size, phase: timeline.date.timeIntervalSinceReferenceDate, quiet: false)
-                    })
-                phaseView
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                    }
+                    .gesture(DragGesture(minimumDistance: 8).onChanged { value in
                         drag = value.translation
                     }.onEnded { value in
-                        let moved = hypot(value.translation.width, value.translation.height)
-                        if moved < 10 {
-                            let placed = layout(size: proxy.size, yaw: yaw, pitch: pitch, phase: 0, quiet: true)
-                            if let hit = placed.min(by: { hypot($0.point.x - value.startLocation.x, $0.point.y - value.startLocation.y) < hypot($1.point.x - value.startLocation.x, $1.point.y - value.startLocation.y) }),
-                               hypot(hit.point.x - value.startLocation.x, hit.point.y - value.startLocation.y) < 48 {
-                                onFocus(hit.node)
-                            }
-                        } else {
-                            yaw += Double(value.translation.width) / 140
-                            pitch = min(1.1, max(-1.1, pitch + Double(value.translation.height) / 180))
-                        }
+                        yaw += Double(value.translation.width) / 140
+                        pitch = min(1.1, max(-1.1, pitch + Double(value.translation.height) / 180))
                         drag = .zero
                     })
                     .simultaneousGesture(MagnificationGesture().onChanged { value in
                         zoom = min(1.8, max(0.7, value))
                     })
+                    .simultaneousGesture(SpatialTapGesture().onEnded { value in
+                        let placed = layout(size: proxy.size, yaw: yaw, pitch: pitch, phase: 0, quiet: false)
+                        if let hit = placed.min(by: { hypot($0.point.x - value.location.x, $0.point.y - value.location.y) < hypot($1.point.x - value.location.x, $1.point.y - value.location.y) }),
+                           hypot(hit.point.x - value.location.x, hit.point.y - value.location.y) < 48 {
+                            onFocus(hit.node)
+                        }
+                    })
+                }
             }
             if model.nodes.isEmpty {
                 Text("המוח מתמלא מצילומים.")
@@ -343,6 +342,7 @@ struct NeuralMap: View {
             }
         }
         .frame(width: size.width, height: size.height)
+        .drawingGroup(opaque: false)
     }
 
     private func focused(_ id: String) -> Bool {
