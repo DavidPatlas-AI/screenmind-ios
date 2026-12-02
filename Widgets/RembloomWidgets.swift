@@ -12,9 +12,9 @@ struct RembloomWidgetBundle: WidgetBundle {
 }
 
 enum WidgetTheme {
-    static let accent = Color(red: 0.769, green: 0.710, blue: 0.992)
-    static let accentFill = Color(red: 0.486, green: 0.227, blue: 0.929)
-    static let mint = Color(red: 0.369, green: 0.918, blue: 0.831)
+    static let accent = Color(red: 0.839, green: 1.0, blue: 0.239)
+    static let accentFill = Color(red: 0.10, green: 0.16, blue: 0.40)
+    static let mint = Color(red: 0.839, green: 1.0, blue: 0.239)
     static let todayURL = URL(string: "rembloom://today")!
 
     static func link(_ captureID: String) -> URL {
@@ -108,9 +108,9 @@ struct TodayWidget: Widget {
 struct WidgetBackdrop: View {
     var body: some View {
         ZStack {
-            Color(red: 0.024, green: 0.024, blue: 0.047)
+            Color(red: 0.016, green: 0.024, blue: 0.051)
             Circle()
-                .fill(Color(red: 0.486, green: 0.227, blue: 0.929).opacity(0.55))
+                .fill(Color(red: 0.16, green: 0.10, blue: 0.42).opacity(0.7))
                 .frame(width: 140, height: 140)
                 .blur(radius: 36)
                 .offset(x: -40, y: -50)

@@ -24,7 +24,7 @@ enum NativeTheme {
     /// Aurora Dark is the only appearance. Both trait branches stay on the same ink so a forced light screenshot cannot fall back to cream.
     static let accent = Color(red: 0.769, green: 0.710, blue: 0.992) // #C4B5FD
     static let accentFill = Color(red: 0.486, green: 0.227, blue: 0.929) // #7C3AED
-    static let canvas = Color(red: 0.024, green: 0.024, blue: 0.047) // #06060C
+    static let canvas = Color(red: 0.016, green: 0.024, blue: 0.051) // #04060D
     static let surface = Color.white.opacity(0.06)
     static let ink = Color.white
     static let secondary = Color(red: 0.78, green: 0.75, blue: 0.90)
@@ -34,6 +34,7 @@ enum NativeTheme {
     static let pink = Color(red: 0.925, green: 0.282, blue: 0.600)
     static let teal = Color(red: 0.369, green: 0.918, blue: 0.831)
     static let cyan = Color(red: 0.404, green: 0.910, blue: 0.976)
+    static let lime = Color(red: 0.839, green: 1.0, blue: 0.239) // #D6FF3D
 
     static var brand: LinearGradient {
         LinearGradient(colors: [violet, pink], startPoint: .topLeading, endPoint: .bottomTrailing)

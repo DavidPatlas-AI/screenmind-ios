@@ -22,10 +22,10 @@ struct NativeHome: View {
     var body: some View {
         TabView(selection: $tab) {
             tabPage(tag: 0) { gallery.toolbar { toolbar } }
-                .tabItem { Label("הזיכרון", image: tab == 0 ? "TabMemoryOn" : "TabMemory") }.tag(0)
+                .tabItem { Label("הזיכרון", image: tab == 0 ? "V3TabMemoryOn" : "V3TabMemory") }.tag(0)
             tabPage(tag: 1) {
                 CollectionsGalleryView(open: { selected = $0 }, focus: $brainTopic).toolbar { toolbar }
-            }.tabItem { Label("האוספים", image: tab == 1 ? "TabCollectionsOn" : "TabCollections") }.tag(1)
+            }.tabItem { Label("האוספים", image: tab == 1 ? "V3TabCollectionsOn" : "V3TabCollections") }.tag(1)
             tabPage(tag: 2) {
                 AskMemoryView(
                     open: { selected = $0 },
@@ -36,10 +36,10 @@ struct NativeHome: View {
                         tab = 1
                     }
                 ).toolbar { toolbar }
-            }.tabItem { Label("המוח", image: tab == 2 ? "TabBrainOn" : "TabBrain") }.tag(2)
+            }.tabItem { Label("המוח", image: tab == 2 ? "V3TabBrainOn" : "V3TabBrain") }.tag(2)
             tabPage(tag: 3) {
                 TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
-            }.tabItem { Label("היום שלי", image: tab == 3 ? "TabTodayOn" : "TabToday") }.tag(3)
+            }.tabItem { Label("היום שלי", image: tab == 3 ? "V3TabTodayOn" : "V3TabToday") }.tag(3)
         }
         .tint(NativeTheme.accent)
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
