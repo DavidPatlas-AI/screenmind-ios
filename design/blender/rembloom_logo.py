@@ -631,9 +631,10 @@ def build_icons(materials):
     roots.append(scan)
 
     send = empty_root("IconSend")
-    make_torus("send_ring", 0.4, 0.075, teal, send, (0, 0, 0.5), (math.pi / 2, 0, 0))
-    cylinder_between("arrow_shaft", (-0.12, -0.08, 0.36), (0.16, -0.08, 0.7), 0.06, cream, send, sides=8)
-    uv_sphere("arrow_head", 0.12, cream, send, (0.22, -0.1, 0.78), scale=(0.7, 0.55, 1.15), segments=10)
+    cylinder_between("arrow_shaft", (0, 0, 0.12), (0, 0, 0.62), 0.11, teal, send, sides=12)
+    cone = bmesh.new()
+    bmesh.ops.create_cone(cone, cap_ends=True, segments=14, radius1=0.0, radius2=0.32, depth=0.46)
+    mesh_object("arrow_head", cone, cream, send, (0, 0, 0.78), (math.pi, 0, 0))
     roots.append(send)
 
     share = empty_root("IconShare")
