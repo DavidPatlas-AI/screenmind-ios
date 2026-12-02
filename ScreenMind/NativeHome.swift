@@ -154,10 +154,9 @@ struct NativeHome: View {
             content()
                 .screenMindBars()
                 .padding(.bottom, 80)
+                .background(AuroraField().ignoresSafeArea())
         }
-        .background(AuroraField().ignoresSafeArea())
-        .toolbarBackground(NativeTheme.canvas, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .modifier(TabSettle(active: tab == tag))
     }
 

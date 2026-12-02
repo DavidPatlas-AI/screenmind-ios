@@ -68,19 +68,7 @@ struct MemoryGallery: View {
                         ContentUnavailableView("אין צילומים בנושא הזה.", systemImage: "photo")
                             .padding(.horizontal, 20)
                     } else {
-                        VStack(alignment: .leading, spacing: 18) {
-                            MemoryPoster(capture: visible[0], hero: hero) { openCapture(visible[0].id) }
-                                .riseIn(index: 0)
-                            if visible.count > 1 {
-                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 18) {
-                                    ForEach(Array(visible.dropFirst().enumerated()), id: \.element.id) { index, capture in
-                                        MemoryTile(capture: capture) { openCapture(capture.id) }
-                                            .riseIn(index: index + 1)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 20)
+                        masonry
                     }
                 }
                 if continueScan { continueButton.padding(.horizontal, 20) }
@@ -98,8 +86,10 @@ struct MemoryGallery: View {
             .padding(.top, 8)
             .padding(.bottom, 96)
             .frame(width: max(pageWidth, 1), alignment: .leading)
+            .clipped()
         }
-        .background(NativeTheme.canvas)
+        .scrollContentBackground(.hidden)
+        .background(AuroraField().ignoresSafeArea())
         .background {
             GeometryReader { proxy in
                 Color.clear.preference(key: PageWidthKey.self, value: proxy.size.width)
@@ -168,41 +158,82 @@ struct MemoryGallery: View {
         .accessibilityIdentifier("home.timeline")
     }
 
+    /// Two columns of small thumbs. The giant poster covered the fold and its left edge ran off the screen.
+    private var masonry: some View {
+        let columns = split(visible)
+        return HStack(alignment: .top, spacing: 10) {
+            column(columns.0, start: 0)
+            column(columns.1, start: 1)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func split(_ items: [Capture]) -> ([Capture], [Capture]) {
+        var leading: [Capture] = []
+        var trailing: [Capture] = []
+        for (index, item) in items.enumerated() {
+            if index.isMultiple(of: 2) { leading.append(item) } else { trailing.append(item) }
+        }
+        return (leading, trailing)
+    }
+
+    private func column(_ items: [Capture], start: Int) -> some View {
+        VStack(spacing: 12) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { offset, capture in
+                let index = offset * 2 + start
+                MemoryTile(capture: capture, photoHeight: index % 3 == 0 ? 168 : 122, hero: index == 0 ? hero : nil) {
+                    openCapture(capture.id)
+                }
+                .riseIn(index: index)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("הכל", selected: filter == nil) { filter = nil; keyword = nil }
+                chip("הכל", count: library.active.count, glyph: nil, selected: filter == nil) { filter = nil; keyword = nil }
                 ForEach(chips) { item in
-                    chip(item.name, selected: filter == item.name) {
+                    chip(item.name, count: item.count, glyph: item.name, selected: filter == item.name) {
                         filter = item.name
                         keyword = nil
                     }
-                    .accessibilityLabel(item.name)
                 }
             }
             .scrollTargetLayout()
         }
-        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
     }
 
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ title: String, count: Int, glyph: String?, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .foregroundStyle(selected ? Color.white : NativeTheme.ink)
-                .background {
-                    if selected {
-                        Capsule().fill(NativeTheme.brand)
-                    } else {
-                        Capsule().fill(NativeTheme.surface)
-                    }
+            HStack(spacing: 6) {
+                if let glyph {
+                    BloomCategoryMark(label: glyph, side: 16)
                 }
-                .overlay(Capsule().strokeBorder(selected ? Color.clear : NativeTheme.hairline, lineWidth: 1))
+                Text(title)
+                Text("\(count)")
+                    .font(.caption.weight(.bold))
+                    .opacity(selected ? 0.9 : 0.7)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .foregroundStyle(selected ? Color.white : NativeTheme.ink)
+            .background {
+                if selected {
+                    Capsule().fill(NativeTheme.brand)
+                } else {
+                    Capsule().fill(NativeTheme.surface)
+                }
+            }
+            .overlay(Capsule().strokeBorder(selected ? Color.clear : NativeTheme.hairline, lineWidth: 1))
+            .shadow(color: selected ? NativeTheme.violet.opacity(0.65) : .clear, radius: 10, y: 2)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private func insightLine(_ insight: MemoryInsight) -> some View {
@@ -285,15 +316,18 @@ struct MemoryPoster: View {
 struct MemoryTile: View {
     @EnvironmentObject private var library: NativeLibrary
     let capture: Capture
+    var photoHeight: CGFloat = 148
+    var hero: Namespace.ID? = nil
     let action: () -> Void
     private var card: MemoryCard { MemoryReading.present(capture) }
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                MemoryPhoto(capture: capture, height: 148, tilt: true)
+                MemoryPhoto(capture: capture, height: photoHeight, tilt: true)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(alignment: .bottomLeading) { categoryBadge(card.category) }
+                    .modifier(HeroMatch(namespace: hero, id: capture.id))
                 Text(card.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(NativeTheme.ink)
@@ -333,7 +367,7 @@ struct MemoryPhoto: View {
             if let image = library.thumbnail(capture) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Rectangle().fill(NativeTheme.mint)
+                Rectangle().fill(NativeTheme.canvas)
                     .overlay { Image(systemName: "photo").font(.title2).foregroundStyle(NativeTheme.accent) }
             }
         }
@@ -417,7 +451,8 @@ struct AskMemoryView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
-                                .background(NativeTheme.brand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .background(NativeTheme.brand, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .shadow(color: NativeTheme.pink.opacity(0.45), radius: 12, y: 4)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if turn.searching {
                                 ProgressView()
@@ -457,7 +492,8 @@ struct AskMemoryView: View {
             .padding(20)
             .padding(.bottom, 12)
         }
-        .background(NativeTheme.canvas)
+        .scrollContentBackground(.hidden)
+        .background(AuroraField().ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !library.active.isEmpty {
                 HStack(spacing: 10) {
@@ -527,6 +563,27 @@ struct AskMemoryView: View {
     }
 }
 
+private struct MatchRing: View {
+    var percent: Int
+    var tint: Color
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.12), lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: CGFloat(percent) / 100)
+                .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: tint.opacity(0.9), radius: 4)
+            Text("\(percent)")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(NativeTheme.ink)
+        }
+        .frame(width: 40, height: 40)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct AskRow: View {
     @EnvironmentObject private var library: NativeLibrary
     let capture: Capture
@@ -535,22 +592,34 @@ private struct AskRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                MemoryPhoto(capture: capture, height: 64)
-                    .frame(width: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(card.title).font(.body.weight(.semibold)).foregroundStyle(NativeTheme.ink).lineLimit(2)
-                    if !card.meta.isEmpty {
-                        Text(card.meta).font(.subheadline).foregroundStyle(NativeTheme.secondary).lineLimit(1)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 6)
+            resultCard(photo: 72, trailing: MatchRing(percent: 72, tint: NativeTheme.category(card.category)))
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityLabel(card.title)
+    }
+
+    private func resultCard<Badge: View>(photo: CGFloat, trailing: Badge) -> some View {
+        HStack(spacing: 12) {
+            MemoryPhoto(capture: capture, height: photo)
+                .frame(width: photo)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(card.title).font(.body.weight(.semibold)).foregroundStyle(NativeTheme.ink).lineLimit(2)
+                if let label = card.category, !label.isEmpty {
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(NativeTheme.category(label))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(NativeTheme.category(label).opacity(0.18), in: Capsule())
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+        }
+        .padding(12)
+        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(NativeTheme.hairline, lineWidth: 1))
     }
 }
 
@@ -563,22 +632,32 @@ private struct SmartResultRow: View {
     private var card: MemoryCard { MemoryReading.present(capture) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let tint = NativeTheme.category(card.category)
+        VStack(alignment: .leading, spacing: 8) {
             Button(action: action) {
                 HStack(alignment: .top, spacing: 12) {
                     MemoryPhoto(capture: capture, height: 72)
-                        .frame(width: 64)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                    VStack(alignment: .leading, spacing: 4) {
+                        .frame(width: 72)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    VStack(alignment: .leading, spacing: 6) {
                         Text(card.title).font(.body.weight(.semibold)).foregroundStyle(NativeTheme.ink).lineLimit(2)
+                        if let label = card.category, !label.isEmpty {
+                            Text(label)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(tint)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(tint.opacity(0.18), in: Capsule())
+                        }
                         if let snippet = hit.snippet {
                             Text(highlighted(snippet))
-                                .font(.subheadline)
+                                .font(.caption)
                                 .foregroundStyle(NativeTheme.secondary)
                                 .lineLimit(2)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    MatchRing(percent: matchPercent, tint: tint)
                 }
             }
             .buttonStyle(DepthPressStyle())
@@ -600,7 +679,14 @@ private struct SmartResultRow: View {
                 .tint(NativeTheme.secondary)
             }
         }
-        .padding(.vertical, 6)
+        .padding(12)
+        .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(NativeTheme.hairline, lineWidth: 1))
+    }
+
+    /// Search scores are small additive weights, not a 0–100. Map them onto a ring that still reads as a match.
+    private var matchPercent: Int {
+        Int(min(96, max(38, 40 + hit.score * 6)).rounded())
     }
 
     private func highlighted(_ text: String) -> AttributedString {
@@ -695,7 +781,8 @@ struct CollectionsGalleryView: View {
             .padding(.top, 8)
             .padding(.bottom, 96)
         }
-        .background(NativeTheme.canvas)
+        .scrollContentBackground(.hidden)
+        .background(AuroraField().ignoresSafeArea())
         .navigationDestination(item: $destination) { dest in
             collectionDestination(dest)
         }
@@ -775,7 +862,8 @@ private struct TopicGallery: View {
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(NativeTheme.canvas)
+        .scrollContentBackground(.hidden)
+        .background(AuroraField().ignoresSafeArea())
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("topic.gallery")
@@ -861,7 +949,8 @@ struct TodayMemoryView: View {
             .padding(.top, 8)
             .padding(.bottom, 96)
         }
-        .background(NativeTheme.canvas)
+        .scrollContentBackground(.hidden)
+        .background(AuroraField().ignoresSafeArea())
         .sensoryFeedback(.impact(weight: .light), trigger: note)
     }
 

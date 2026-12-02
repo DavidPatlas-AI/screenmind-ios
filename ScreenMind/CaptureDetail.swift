@@ -26,22 +26,38 @@ struct CaptureDetail: View {
                                 if let image = library.image(capture) ?? library.thumbnail(capture) {
                                     Image(uiImage: image).resizable().scaledToFill()
                                 } else {
-                                    Rectangle().fill(NativeTheme.mint)
+                                    Rectangle().fill(NativeTheme.canvas)
                                         .overlay { Image(systemName: "photo").foregroundStyle(NativeTheme.accent) }
                                 }
                             }
                             .frame(maxWidth: .infinity)
                             .frame(height: 420)
                             .clipped()
+                            .overlay(alignment: .top) {
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.486, green: 0.227, blue: 0.929).opacity(0.85),
+                                        Color(red: 0.055, green: 0.647, blue: 0.643).opacity(0.45),
+                                        Color(red: 0.925, green: 0.227, blue: 0.549).opacity(0.0)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                                .frame(height: 160)
+                                .allowsHitTesting(false)
+                            }
                             .modifier(HeroMatch(namespace: hero, id: shownID))
                             .accessibilityLabel("הצילום")
                         }
                         .buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 14) {
-                            Text(card.title)
-                                .font(.title2.bold())
-                                .foregroundStyle(NativeTheme.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: 0) {
+                                Text(card.title)
+                                    .font(.title2.bold())
+                                    .foregroundStyle(NativeTheme.title)
+                                    .lineLimit(3)
+                                Spacer(minLength: 0)
+                            }
                             if let fact = fact(card) {
                                 Text(fact)
                                     .font(.body)
@@ -97,7 +113,8 @@ struct CaptureDetail: View {
                     }
                     .frame(width: max(pageWidth, 1), alignment: .leading)
                 }
-                .background(NativeTheme.canvas)
+                .scrollContentBackground(.hidden)
+                .background(AuroraField().ignoresSafeArea())
                 .background {
                     GeometryReader { proxy in
                         Color.clear.preference(key: DetailWidthKey.self, value: proxy.size.width)

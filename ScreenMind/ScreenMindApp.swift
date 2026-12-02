@@ -39,6 +39,19 @@ enum NativeTheme {
         LinearGradient(colors: [violet, pink], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// Lavender, pink, cyan. Applied on the text's own width so a short title keeps all three stops.
+    static var title: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color(red: 0.769, green: 0.710, blue: 0.992),
+                Color(red: 0.941, green: 0.671, blue: 0.988),
+                Color(red: 0.404, green: 0.910, blue: 0.976)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
     static func category(_ label: String?) -> Color {
         switch label {
         case "מתכונים": return Color(red: 1.0, green: 0.62, blue: 0.35)
