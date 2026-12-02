@@ -8,10 +8,12 @@
 #       --out /tmp/rembloom-out --mode all --repo /path/to/screenmind-ios
 #
 # Modes: preview, beauty, icons, splash, usdz, all
-# Brand glass is teal #0F6E68 with cream #F4EFE6. The app name stays ScreenMind.
+# Aurora Dark glass: violet, teal and pink rim light on #06060C.
+# The app name stays ScreenMind. The wordmark in the splash is Rembloom.
 
 import math
 import os
+import shutil
 import subprocess
 import sys
 
@@ -21,41 +23,42 @@ import mathutils
 
 FPS = 24
 FRAME_END = 58  # 58/24 = 2.42s
-TEAL = (0.059, 0.431, 0.408, 1.0)  # #0F6E68
-CREAM = (0.957, 0.937, 0.902, 1.0)  # #F4EFE6
-CANVAS_LIGHT = (0.925, 0.906, 0.863, 1.0)
-CANVAS_DARK = (0.10, 0.11, 0.10, 1.0)
+VIOLET = (0.545, 0.361, 0.965, 1.0)  # #8B5CF6
+TEAL = (0.055, 0.647, 0.643, 1.0)  # #0EA5A4
+PINK = (0.925, 0.282, 0.600, 1.0)  # #EC4899
+CREAM = (0.941, 0.671, 0.988, 1.0)  # #F0ABFC
+CANVAS_DARK = (0.024, 0.024, 0.047, 1.0)  # #06060C
 
 PALETTES = {
     "light": {
-        "teal": TEAL,
+        "teal": VIOLET,
         "cream": CREAM,
-        "emission": (0.12, 0.42, 0.36, 1.0),
-        "cream_emission": (0.95, 0.78, 0.55, 1.0),
-        "world": CANVAS_LIGHT,
-        "transmission": 0.28,
-        "icon_transmission": 0.08,
-        "rough": 0.14,
+        "emission": (0.62, 0.32, 1.0, 1.0),
+        "cream_emission": (1.0, 0.45, 0.72, 1.0),
+        "world": CANVAS_DARK,
+        "transmission": 0.72,
+        "icon_transmission": 0.58,
+        "rough": 0.06,
     },
     "dark": {
-        "teal": (0.42, 0.74, 0.68, 1.0),
-        "cream": (0.94, 0.91, 0.85, 1.0),
-        "emission": (0.25, 0.62, 0.54, 1.0),
-        "cream_emission": (0.95, 0.82, 0.62, 1.0),
+        "teal": VIOLET,
+        "cream": (0.22, 0.48, 0.62, 1.0),
+        "emission": (0.55, 0.22, 0.98, 1.0),
+        "cream_emission": (0.25, 0.95, 0.88, 1.0),
         "world": CANVAS_DARK,
-        "transmission": 0.18,
-        "icon_transmission": 0.05,
-        "rough": 0.12,
+        "transmission": 0.68,
+        "icon_transmission": 0.55,
+        "rough": 0.05,
     },
     "tinted": {
-        "teal": (0.78, 0.78, 0.80, 1.0),
-        "cream": (0.96, 0.96, 0.97, 1.0),
+        "teal": (0.82, 0.82, 0.86, 1.0),
+        "cream": (0.96, 0.96, 0.98, 1.0),
         "emission": (1.0, 1.0, 1.0, 1.0),
-        "cream_emission": (1.0, 1.0, 1.0, 1.0),
-        "world": (0.28, 0.28, 0.30, 1.0),
-        "transmission": 0.22,
-        "icon_transmission": 0.04,
-        "rough": 0.16,
+        "cream_emission": (0.92, 0.92, 0.95, 1.0),
+        "world": CANVAS_DARK,
+        "transmission": 0.45,
+        "icon_transmission": 0.2,
+        "rough": 0.1,
     },
 }
 
@@ -93,22 +96,13 @@ def argv_after_split():
 def fresh_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
-    scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.035
-    scene.cycles.adaptive_min_samples = 6
-    scene.cycles.max_bounces = 6
-    scene.cycles.diffuse_bounces = 2
-    scene.cycles.glossy_bounces = 3
-    scene.cycles.transmission_bounces = 6
-    scene.cycles.transparent_max_bounces = 4
-    scene.cycles.caustics_reflective = False
-    scene.cycles.caustics_refractive = False
-    scene.cycles.sample_clamp_indirect = 6.0
-    scene.cycles.use_animated_seed = True
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.eevee.taa_render_samples = 16
+    scene.eevee.use_bloom = True
+    scene.eevee.bloom_threshold = 0.8
+    scene.eevee.bloom_intensity = 0.12
+    scene.eevee.use_ssr = True
+    scene.eevee.use_ssr_refraction = True
     scene.render.fps = FPS
     scene.frame_start = 1
     scene.frame_end = FRAME_END
@@ -126,11 +120,14 @@ def principled(name):
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     node = material.node_tree.nodes.get("Principled BSDF")
-    node.inputs["Roughness"].default_value = 0.08
-    node.inputs["IOR"].default_value = 1.45
-    node.inputs["Coat Weight"].default_value = 0.35
-    node.inputs["Coat Roughness"].default_value = 0.08
-    node.inputs["Specular IOR Level"].default_value = 0.45
+    node.inputs["Roughness"].default_value = 0.05
+    node.inputs["IOR"].default_value = 1.52
+    node.inputs["Coat Weight"].default_value = 0.7
+    node.inputs["Coat Roughness"].default_value = 0.04
+    node.inputs["Specular IOR Level"].default_value = 0.7
+    material.use_screen_refraction = True
+    material.blend_method = "HASHED"
+    material.shadow_method = "NONE"
     return material, node
 
 
@@ -161,12 +158,10 @@ class Materials:
         colors = PALETTES[name]
         self._glass(self.hero_teal_node, colors, colors["transmission"], 0.22, 0.35)
         self._glass(self.hero_cream_node, colors, colors["transmission"] * 0.35, 0.45, 0.7, cream=True)
-        icon_emit = {"quiet": 0.04, "medium": 0.14, "strong": 0.4}[icon_level]
+        icon_emit = {"quiet": 0.16, "medium": 0.28, "strong": 0.55}[icon_level]
         icon_colors = dict(colors)
-        if icon_level == "quiet":
-            icon_colors["teal"] = tuple(colors["teal"][i] * 0.5 + colors["cream"][i] * 0.5 for i in range(3)) + (1.0,)
         self._glass(self.icon_teal_node, icon_colors, colors["icon_transmission"], icon_emit, icon_emit * 0.2)
-        self._glass(self.icon_cream_node, icon_colors, colors["icon_transmission"] * 0.4, icon_emit * 1.15, icon_emit * 1.6, cream=True)
+        self._glass(self.icon_cream_node, icon_colors, colors["icon_transmission"] * 0.45, icon_emit * 0.4, icon_emit * 0.35, cream=True)
         halo_color = colors["emission"]
         self.halo_node.inputs["Base Color"].default_value = halo_color
         self.halo_node.inputs["Emission Color"].default_value = halo_color
@@ -688,14 +683,14 @@ def frame_camera(camera, kind):
         aim(camera, (0.0, 0.0, 0.0))
         camera.data.lens = 52
     elif kind == "app":
-        camera.location = (1.85, -3.9, 1.85)
-        aim(camera, (0.0, 0.0, 0.22))
-        camera.data.lens = 64
+        camera.location = (1.62, -3.2, 1.28)
+        aim(camera, (0.0, 0.0, 0.36))
+        camera.data.lens = 70
     else:
         camera.location = (0.15, -5.4, 1.15)
         aim(camera, (0.0, 0.0, 0.48))
         camera.data.type = "ORTHO"
-        camera.data.ortho_scale = 2.15
+        camera.data.ortho_scale = 1.35
 
 
 def new_area(name, location, energy, color, size=2.4):
@@ -714,7 +709,7 @@ def build_world():
     world.use_nodes = True
     bpy.context.scene.world = world
     background = world.node_tree.nodes.get("Background")
-    background.inputs["Color"].default_value = CANVAS_LIGHT
+    background.inputs["Color"].default_value = CANVAS_DARK
     background.inputs["Strength"].default_value = 0.55
 
 
@@ -738,8 +733,8 @@ def hide_tree(root, hidden):
 
 def show_shot(bloom_root, icon_roots, hero_floor, icon_floor, icon_name, strong):
     hide_tree(bloom_root, icon_name is not None)
-    hero_floor.hide_render = icon_name is not None
-    icon_floor.hide_render = icon_name is None
+    hero_floor.hide_render = True
+    icon_floor.hide_render = True
     for root in icon_roots:
         hide_tree(root, root.name != icon_name)
     for obj in bpy.data.objects:
@@ -777,6 +772,7 @@ def render_still(path, width, samples):
     scene = bpy.context.scene
     scene.render.resolution_x = width
     scene.render.resolution_y = width
+    scene.eevee.taa_render_samples = max(12, samples)
     scene.cycles.samples = samples
     scene.cycles.adaptive_threshold = 0.03
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -790,6 +786,7 @@ def render_animation(folder, samples):
     os.makedirs(folder, exist_ok=True)
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
+    scene.eevee.taa_render_samples = max(8, samples)
     scene.cycles.samples = samples
     scene.cycles.adaptive_threshold = 0.045
     scene.render.filepath = os.path.join(folder, "frame_")
@@ -821,14 +818,42 @@ def encode_splash(folder, destination):
             "medium",
             "-movflags",
             "+faststart",
+            "-an",
             destination,
         ]
     )
+    marked = destination + ".marked.mp4"
+    subprocess.check_call(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            destination,
+            "-vf",
+            "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text=Rembloom:fontsize=52:fontcolor=0xF0ABFC:x=(w-text_w)/2:y=h*0.78:alpha='if(lt(t,1.35),0,min(1,(t-1.35)/0.5))'",
+            "-c:v",
+            "libx265",
+            "-tag:v",
+            "hvc1",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "30",
+            "-an",
+            "-movflags",
+            "+faststart",
+            marked,
+        ]
+    )
+    os.replace(marked, destination)
     print(f"encoded {destination}", flush=True)
 
 
 def export_usdz(path, bloom_root):
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if not hasattr(bpy.ops.wm, "usd_export"):
+        print("usdz export is not available in this Blender build", flush=True)
+        return
     bpy.ops.object.select_all(action="DESELECT")
     for obj in descendants(bloom_root):
         if obj.type == "MESH" and "shadow" not in obj.name:
@@ -886,10 +911,11 @@ def render_app_icons(out, materials, camera, bloom_root, icons, hero_floor, icon
     bpy.context.scene.frame_set(FRAME_END)
     show_shot(bloom_root, icons, hero_floor, icon_floor, None, False)
     frame_camera(camera, "app")
-    for palette, filename in (("light", "app-icon-light.png"), ("dark", "app-icon-dark.png"), ("tinted", "app-icon-tinted.png")):
-        materials.apply(palette, "medium")
+    for palette, filename in (("dark", "app-icon-dark.png"), ("tinted", "app-icon-tinted.png")):
+        materials.apply(palette, "strong")
         setup_compositor(PALETTES[palette]["world"])
-        render_still(os.path.join(out, filename), 1024, 36)
+        render_still(os.path.join(out, filename), 1024, 24)
+    shutil.copy(os.path.join(out, "app-icon-dark.png"), os.path.join(out, "app-icon-light.png"))
 
 
 def render_icons(out, materials, camera, bloom_root, icons, hero_floor, icon_floor, only=None):
@@ -898,7 +924,7 @@ def render_icons(out, materials, camera, bloom_root, icons, hero_floor, icon_flo
     setup_compositor(None)
     folder = os.path.join(out, "icons")
     tabs = {"TabMemory", "TabCollections", "TabBrain", "TabToday"}
-    for palette in ("light", "dark"):
+    for palette in ("dark",):
         for root in icons:
             if only and root.name not in only:
                 continue
@@ -909,11 +935,19 @@ def render_icons(out, materials, camera, bloom_root, icons, hero_floor, icon_flo
                 strong = False
             materials.apply(palette, level)
             show_shot(bloom_root, icons, hero_floor, icon_floor, root.name, strong)
-            render_still(os.path.join(folder, f"{root.name}-{palette}.png"), 288, 18)
+            render_still(os.path.join(folder, f"{root.name}-{palette}.png"), 256, 16)
+            shutil.copy(
+                os.path.join(folder, f"{root.name}-{palette}.png"),
+                os.path.join(folder, f"{root.name}-light.png"),
+            )
             if root.name in tabs:
                 materials.apply(palette, "strong")
                 show_shot(bloom_root, icons, hero_floor, icon_floor, root.name, True)
-                render_still(os.path.join(folder, f"{root.name}On-{palette}.png"), 288, 18)
+                render_still(os.path.join(folder, f"{root.name}On-{palette}.png"), 256, 16)
+                shutil.copy(
+                    os.path.join(folder, f"{root.name}On-{palette}.png"),
+                    os.path.join(folder, f"{root.name}On-light.png"),
+                )
     if only:
         return
     materials.apply("light", "strong")
@@ -923,29 +957,51 @@ def render_icons(out, materials, camera, bloom_root, icons, hero_floor, icon_flo
     # A transparent settled bloom for empty states. Frame 58 is the open pose.
     bpy.context.scene.frame_set(FRAME_END)
     hero_floor.hide_render = True
-    for palette in ("light", "dark"):
-        materials.apply(palette, "medium")
-        render_still(os.path.join(folder, f"BloomMark-{palette}.png"), 512, 24)
+    materials.apply("dark", "strong")
+    render_still(os.path.join(folder, "BloomMark-dark.png"), 512, 16)
+    shutil.copy(os.path.join(folder, "BloomMark-dark.png"), os.path.join(folder, "BloomMark-light.png"))
+
+
+def add_memory_cards():
+    """Screenshot cards fly into the bloom and disappear. Splash only."""
+    starts = [(-2.6, -0.6, 1.7), (2.5, -0.3, 0.55), (0.3, -1.6, 2.15)]
+    colors = (VIOLET, TEAL, PINK)
+    for index, (start, color) in enumerate(zip(starts, colors)):
+        material, node = principled(f"card_{index}")
+        node.inputs["Base Color"].default_value = color
+        node.inputs["Emission Color"].default_value = color
+        node.inputs["Emission Strength"].default_value = 0.45
+        node.inputs["Transmission Weight"].default_value = 0.35
+        node.inputs["Roughness"].default_value = 0.06
+        card = rounded_box(f"memory_card_{index}", (0.78, 0.045, 1.12), 0.08, material)
+        card.location = start
+        card.rotation_euler = (0.35, 0.25 * index, 0.4)
+        card.keyframe_insert("location", frame=8)
+        card.keyframe_insert("rotation_euler", frame=8)
+        card.keyframe_insert("scale", frame=8)
+        card.location = (0.04 * index, 0.05, 0.42)
+        card.rotation_euler = (0.05, 0.0, 0.1)
+        card.scale = (0.22, 0.22, 0.22)
+        card.keyframe_insert("location", frame=34)
+        card.keyframe_insert("rotation_euler", frame=34)
+        card.keyframe_insert("scale", frame=34)
+        card.scale = (0.001, 0.001, 0.001)
+        card.keyframe_insert("scale", frame=44)
 
 
 def render_splash(out, materials, camera, bloom_root, icons, hero_floor, icon_floor):
     show_shot(bloom_root, icons, hero_floor, icon_floor, None, False)
     frame_camera(camera, "front")
-    for palette in ("light", "dark"):
-        materials.apply(palette, "medium")
-        setup_compositor(PALETTES[palette]["world"])
-        folder = os.path.join(out, f"splash-{palette}")
-        render_animation(folder, 12)
-        encode_splash(folder, os.path.join(out, f"bloom-splash-{palette}.mp4"))
-        subprocess.check_call(
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                os.path.join(folder, f"frame_{FRAME_END:04d}.png"),
-                os.path.join(out, f"splash-still-{palette}.png"),
-            ]
-        )
+    add_memory_cards()
+    materials.apply("dark", "strong")
+    setup_compositor(PALETTES["dark"]["world"])
+    folder = os.path.join(out, "splash-dark")
+    render_animation(folder, 8)
+    encode_splash(folder, os.path.join(out, "bloom-splash-dark.mp4"))
+    shutil.copy(os.path.join(out, "bloom-splash-dark.mp4"), os.path.join(out, "bloom-splash-light.mp4"))
+    still = os.path.join(folder, f"frame_{FRAME_END:04d}.png")
+    subprocess.check_call(["ffmpeg", "-y", "-i", still, os.path.join(out, "splash-still-dark.png")])
+    shutil.copy(os.path.join(out, "splash-still-dark.png"), os.path.join(out, "splash-still-light.png"))
 
 
 def main():
@@ -955,9 +1011,9 @@ def main():
     build_world()
     materials = Materials()
     camera = new_camera()
-    new_area("key", (3.1, -2.4, 4.2), 280, (1.0, 0.95, 0.88), 2.6)
-    new_area("fill", (-3.2, -1.6, 1.6), 90, (0.72, 0.9, 0.86), 3.2)
-    new_area("rim", (-1.4, 3.1, 2.4), 160, (0.55, 0.95, 0.82), 1.4)
+    new_area("key", (2.4, -2.4, 3.6), 520, (0.55, 0.28, 1.0), 2.4)
+    new_area("fill", (-3.0, -1.4, 1.5), 340, (0.05, 0.9, 0.82), 3.2)
+    new_area("rim", (0.2, 3.2, 2.5), 460, (1.0, 0.22, 0.55), 1.8)
     bloom_root, _meshes = build_bloom(materials)
     icons = build_icons(materials)
     hero_floor, icon_floor = build_floors()
@@ -978,7 +1034,7 @@ def main():
         bpy.context.scene.frame_set(FRAME_END)
         show_shot(bloom_root, icons, hero_floor, icon_floor, None, False)
         export_usdz(os.path.join(out, "Bloom.usdz"), bloom_root)
-    if mode == "all" and repo:
+    if mode in ("pack", "all") and repo:
         pack_into_repo(out, repo)
     print(f"done {mode} -> {out}", flush=True)
 
@@ -995,7 +1051,7 @@ def fit(src, size, dest, opaque=False):
     image = Image.open(src).convert("RGBA")
     image = image.resize((size, size), Image.Resampling.LANCZOS)
     if opaque:
-        background = Image.new("RGB", (size, size), (236, 231, 220))
+        background = Image.new("RGB", (size, size), (6, 6, 12))
         background.paste(image, mask=image.split()[-1])
         background.save(dest, "PNG")
     else:
@@ -1025,7 +1081,7 @@ json.dump({"info": {"author": "xcode", "version": 1}}, open(os.path.join(icon_ro
 def imageset(name, light_src, dark_src, large=False):
     folder = os.path.join(icon_root, "BloomIcons", f"{name}.imageset")
     os.makedirs(folder, exist_ok=True)
-    twos, threes = (400, 600) if large else (128, 192)
+    twos, threes = (400, 600) if large else (56, 84)
     fit(light_src, twos, os.path.join(folder, "icon@2x.png"))
     fit(light_src, threes, os.path.join(folder, "icon@3x.png"))
     fit(dark_src, twos, os.path.join(folder, "icon-dark@2x.png"))
@@ -1066,21 +1122,20 @@ labels = {
 order = list(labels)
 cell, cols = 180, 8
 rows = (len(order) + cols - 1) // cols
-sheet = Image.new("RGB", (cols * cell, rows * cell * 2 + 70), (244, 239, 230))
+sheet = Image.new("RGB", (cols * cell, rows * cell + 70), (6, 6, 12))
 draw = ImageDraw.Draw(sheet)
-draw.text((16, 16), "Rembloom icons  ·  light (top) and dark (bottom)", fill=(15, 110, 104), font=font)
+draw.text((16, 16), "Rembloom icons  ·  aurora glass", fill=(240, 171, 252), font=font)
 for index, name in enumerate(order):
     light = Image.open(os.path.join(icons, f"{name}-light.png")).convert("RGBA").resize((120, 120), Image.Resampling.LANCZOS)
     dark = Image.open(os.path.join(icons, f"{name}-dark.png")).convert("RGBA").resize((120, 120), Image.Resampling.LANCZOS)
     column, row = index % cols, index // cols
     x = column * cell + 30
     y = 60 + row * cell
-    sheet.paste(light, (x, y), light)
-    draw.text((x, y + 122), labels[name], fill=(30, 40, 38), font=font)
-    y2 = 60 + rows * cell + row * cell
-    plate = Image.new("RGB", (120, 120), (26, 28, 26))
-    plate.paste(dark, (0, 0), dark)
-    sheet.paste(plate, (x, y2))
+    plate = Image.new("RGBA", (120, 120), (6, 6, 12, 255))
+    glyph = dark.resize((96, 96), Image.Resampling.LANCZOS)
+    plate.paste(glyph, (12, 8), glyph)
+    sheet.paste(plate.convert("RGB"), (x, y))
+    draw.text((x, y + 122), labels[name], fill=(196, 181, 253), font=font)
 sheet_path = os.path.join(out, "icon-sheet.png")
 sheet.save(sheet_path, "PNG")
 shutil.copy(sheet_path, os.path.join(repo, "design/blender/icon-sheet.png"))

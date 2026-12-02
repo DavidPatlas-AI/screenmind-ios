@@ -12,17 +12,9 @@ struct RembloomWidgetBundle: WidgetBundle {
 }
 
 enum WidgetTheme {
-    static let accent = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.62, green: 0.86, blue: 0.80, alpha: 1)
-            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
-    })
-    static let accentFill = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.16, green: 0.46, blue: 0.42, alpha: 1)
-            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
-    })
-    static let mint = Color(red: 0.49, green: 0.85, blue: 0.76)
+    static let accent = Color(red: 0.769, green: 0.710, blue: 0.992)
+    static let accentFill = Color(red: 0.486, green: 0.227, blue: 0.929)
+    static let mint = Color(red: 0.369, green: 0.918, blue: 0.831)
     static let todayURL = URL(string: "rembloom://today")!
 
     static func link(_ captureID: String) -> URL {
@@ -115,11 +107,14 @@ struct TodayWidget: Widget {
 
 struct WidgetBackdrop: View {
     var body: some View {
-        Color(uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0.07, green: 0.075, blue: 0.073, alpha: 1)
-                : UIColor(red: 0.965, green: 0.957, blue: 0.937, alpha: 1)
-        })
+        ZStack {
+            Color(red: 0.024, green: 0.024, blue: 0.047)
+            Circle()
+                .fill(Color(red: 0.486, green: 0.227, blue: 0.929).opacity(0.55))
+                .frame(width: 140, height: 140)
+                .blur(radius: 36)
+                .offset(x: -40, y: -50)
+        }
     }
 }
 

@@ -137,16 +137,15 @@ struct MemoryGallery: View {
     private var search: some View {
         Button(action: onSearch) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(NativeTheme.secondary)
-                Text("חפש או שאל את הזיכרון")
+                BloomGlyph(name: "IconSearch", side: 22)
+                Text("חפש לפי מה שזכור לך…")
                     .foregroundStyle(NativeTheme.secondary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityIdentifier("home.memoryChat")
@@ -194,7 +193,13 @@ struct MemoryGallery: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .foregroundStyle(selected ? Color.white : NativeTheme.ink)
-                .background(selected ? NativeTheme.accentFill : NativeTheme.surface, in: Capsule())
+                .background {
+                    if selected {
+                        Capsule().fill(NativeTheme.brand)
+                    } else {
+                        Capsule().fill(NativeTheme.surface)
+                    }
+                }
                 .overlay(Capsule().strokeBorder(selected ? Color.clear : NativeTheme.hairline, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -217,6 +222,7 @@ struct MemoryGallery: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
+            BloomEmpty(symbol: "photo")
             Text("מתחילים בכמה צילומים.")
                 .font(.body)
                 .foregroundStyle(NativeTheme.ink)
@@ -225,8 +231,7 @@ struct MemoryGallery: View {
                     Text("סרוק את כל צילומי המסך")
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(NativeTheme.accentFill)
+                .buttonStyle(AuroraProminentButtonStyle())
                 Button(action: onScan) {
                     Text("סרוק צילומי מסך")
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -247,8 +252,7 @@ struct MemoryGallery: View {
         Button(action: onScanAll) {
             Label("המשך סריקה", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 48)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(NativeTheme.accentFill)
+        .buttonStyle(AuroraProminentButtonStyle())
     }
 }
 
@@ -262,8 +266,9 @@ struct MemoryPoster: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                MemoryPhoto(capture: capture, height: 280)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                MemoryPhoto(capture: capture, height: 280, tilt: true)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(alignment: .bottomLeading) { categoryBadge(card.category) }
                     .modifier(HeroMatch(namespace: hero, id: capture.id))
                 Text(card.title)
                     .font(.body.weight(.semibold))
@@ -286,8 +291,9 @@ struct MemoryTile: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
-                MemoryPhoto(capture: capture, height: 148)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                MemoryPhoto(capture: capture, height: 148, tilt: true)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(alignment: .bottomLeading) { categoryBadge(card.category) }
                 Text(card.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(NativeTheme.ink)
@@ -300,10 +306,28 @@ struct MemoryTile: View {
     }
 }
 
+private func categoryBadge(_ label: String?) -> some View {
+    let name = label ?? ""
+    return HStack(spacing: 4) {
+        if let asset = BloomIcon.asset(forCategory: name) {
+            Image(asset).resizable().renderingMode(.original).scaledToFit().frame(width: 14, height: 14)
+        }
+        if !name.isEmpty {
+            Text(name).font(.caption2.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+        }
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 4)
+    .background(.ultraThinMaterial, in: Capsule())
+    .padding(8)
+    .opacity(name.isEmpty ? 0 : 1)
+}
+
 struct MemoryPhoto: View {
     @EnvironmentObject private var library: NativeLibrary
     let capture: Capture
     var height: CGFloat
+    var tilt: Bool = false
     var body: some View {
         Group {
             if let image = library.thumbnail(capture) {
@@ -314,6 +338,21 @@ struct MemoryPhoto: View {
             }
         }
         .frame(maxWidth: .infinity).frame(height: height).clipped()
+        .overlay(alignment: .bottom) {
+            if tilt {
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: height * 0.42)
+                    .allowsHitTesting(false)
+            }
+        }
+        .modifier(OptionalTilt(enabled: tilt))
+    }
+}
+
+private struct OptionalTilt: ViewModifier {
+    var enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.modifier(ParallaxTilt()) } else { content }
     }
 }
 
@@ -340,7 +379,13 @@ struct AskMemoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                ScreenTitle(text: "המוח")
+                HStack(alignment: .center, spacing: 12) {
+                    ScreenTitle(text: "המוח")
+                    MemoryOrb(
+                        energy: question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.15 : min(1, CGFloat(question.count) / 36),
+                        pulse: turns.count + (turns.contains(where: \.searching) ? 1 : 0)
+                    )
+                }
                 if library.active.isEmpty {
                     BloomEmpty(symbol: "sparkles")
                     Text("המוח מתמלא מצילומים.")
@@ -368,8 +413,11 @@ struct AskMemoryView: View {
                     ForEach(turns) { turn in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(turn.question)
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(NativeTheme.ink)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(NativeTheme.brand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             if turn.searching {
                                 ProgressView()
@@ -419,16 +467,18 @@ struct AskMemoryView: View {
                         .onSubmit { ask(question) }
                         .accessibilityLabel("שאל את הזיכרון")
                     Button { ask(question) } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? NativeTheme.secondary : NativeTheme.accent)
+                        BloomGlyph(name: "IconSend", side: 28)
+                            .padding(4)
+                            .background(NativeTheme.brand, in: Circle())
+                            .opacity(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.4 : 1)
                     }
                     .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("שלח שאלה")
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 10)
@@ -609,6 +659,7 @@ struct CollectionsGalleryView: View {
                     .padding(.bottom, 8)
                 let projects = ProjectCluster.build(from: library.active)
                 if topics.isEmpty && projects.isEmpty {
+                    BloomEmpty(symbol: "square.grid.2x2")
                     Text("האוספים יופיעו אחרי כמה צילומים.")
                         .font(.body)
                         .foregroundStyle(NativeTheme.ink)
@@ -745,6 +796,7 @@ struct TodayMemoryView: View {
                 ScreenTitle(text: "היום שלי")
                     .padding(.bottom, 12)
                 if actions.isEmpty && forgotten.isEmpty {
+                    BloomEmpty(symbol: "sun.max")
                     Text("הכול רגוע בינתיים.")
                         .font(.body)
                         .foregroundStyle(NativeTheme.ink)

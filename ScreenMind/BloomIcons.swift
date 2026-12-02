@@ -83,8 +83,10 @@ struct BloomGlyph: View {
     var side: CGFloat = 22
 
     var body: some View {
-        Image(systemName: CalmSymbol.action(name))
-            .font(.system(size: side * 0.72, weight: .semibold))
+        Image(name)
+            .resizable()
+            .renderingMode(.original)
+            .scaledToFit()
             .frame(width: side, height: side)
             .accessibilityHidden(true)
     }
@@ -95,10 +97,19 @@ struct BloomCategoryMark: View {
     var side: CGFloat = 16
 
     var body: some View {
-        Image(systemName: CalmSymbol.category(label))
-            .font(.system(size: side * 0.8, weight: .semibold))
-            .frame(width: side, height: side)
-            .accessibilityHidden(true)
+        if let asset = BloomIcon.asset(forCategory: label) {
+            Image(asset)
+                .resizable()
+                .renderingMode(.original)
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: CalmSymbol.category(label))
+                .font(.system(size: side * 0.8, weight: .semibold))
+                .frame(width: side, height: side)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -106,10 +117,19 @@ struct BloomTabIcon: View {
     var tab: Int
     var selected: Bool
 
+    private var asset: String {
+        let names = ["TabMemory", "TabCollections", "TabBrain", "TabToday"]
+        let index = min(max(tab, 0), names.count - 1)
+        return selected ? names[index] + "On" : names[index]
+    }
+
     var body: some View {
-        Image(systemName: CalmSymbol.tab(tab))
-            .font(.system(size: 20, weight: selected ? .semibold : .regular))
-            .symbolRenderingMode(.monochrome)
-            .foregroundStyle(selected ? NativeTheme.accent : NativeTheme.secondary)
+        Image(asset)
+            .resizable()
+            .renderingMode(.original)
+            .scaledToFit()
+            .frame(width: 26, height: 26)
+            .shadow(color: NativeTheme.violet.opacity(selected ? 0.85 : 0), radius: selected ? 6 : 0)
+            .accessibilityHidden(true)
     }
 }

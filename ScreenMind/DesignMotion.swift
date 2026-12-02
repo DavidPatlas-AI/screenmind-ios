@@ -1,6 +1,7 @@
 import CoreMotion
 import SceneKit
 import SwiftUI
+import UIKit
 
 /// Shared motion gate. Reduced Motion and Low Power Mode skip the live scene,
 /// the gyroscope, and repeating animations. Layout and labels stay the same.
@@ -46,11 +47,63 @@ struct ScreenTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .bold))
-            .foregroundStyle(NativeTheme.ink)
+            .font(.system(size: size, weight: .heavy))
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.769, green: 0.710, blue: 0.992),
+                        Color(red: 0.941, green: 0.671, blue: 0.988),
+                        Color(red: 0.404, green: 0.910, blue: 0.976)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
             .lineLimit(2)
             .minimumScaleFactor(0.7)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Three slow lights at the top of a screen. Still when motion should be quiet.
+struct AuroraField: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var drift = false
+
+    var body: some View {
+        ZStack {
+            NativeTheme.canvas
+            blob(Color(red: 0.486, green: 0.227, blue: 0.929), opacity: 0.90, size: 320, x: drift ? 36 : -28, y: drift ? -30 : 10)
+            blob(Color(red: 0.055, green: 0.647, blue: 0.643), opacity: 0.75, size: 260, x: drift ? -48 : 40, y: drift ? 36 : -8)
+            blob(Color(red: 0.925, green: 0.227, blue: 0.549), opacity: 0.55, size: 240, x: drift ? 18 : -24, y: drift ? 70 : 24)
+        }
+        .allowsHitTesting(false)
+        .onAppear {
+            guard !reduce, !MotionGate.lowPower else { return }
+            withAnimation(.easeInOut(duration: 16).repeatForever(autoreverses: true)) { drift = true }
+        }
+    }
+
+    private func blob(_ color: Color, opacity: Double, size: CGFloat, x: CGFloat, y: CGFloat) -> some View {
+        Circle()
+            .fill(color.opacity(opacity))
+            .frame(width: size, height: size)
+            .blur(radius: 72)
+            .offset(x: x, y: y)
+    }
+}
+
+struct AuroraProminentButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.white)
+            .background(NativeTheme.brand, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: NativeTheme.violet.opacity(configuration.isPressed || reduce ? 0.2 : 0.5), radius: 16, y: 6)
+            .scaleEffect(configuration.isPressed && !reduce ? 0.98 : 1)
+            .animation(reduce ? nil : .spring(response: 0.32, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
@@ -236,8 +289,14 @@ struct ParallaxTilt: ViewModifier {
     @ObservedObject private var tilt = DeviceTilt.shared
     @Environment(\.accessibilityReduceMotion) private var reduce
 
+    private var quiet: Bool { reduce || MotionGate.lowPower }
+
     func body(content: Content) -> some View {
         content
+            .rotation3DEffect(.degrees(quiet ? 0 : Double(tilt.roll) * 7), axis: (x: 0, y: 1, z: 0), perspective: 0.7)
+            .rotation3DEffect(.degrees(quiet ? 0 : Double(-tilt.pitch) * 5), axis: (x: 1, y: 0, z: 0), perspective: 0.7)
+            .onAppear { if !quiet { tilt.retain() } }
+            .onDisappear { if !quiet { tilt.release() } }
     }
 }
 
@@ -251,10 +310,99 @@ struct BloomEmpty: View {
             .resizable()
             .renderingMode(.original)
             .scaledToFit()
-            .frame(width: 72, height: 72)
+            .frame(width: 96, height: 96)
+            .shadow(color: NativeTheme.violet.opacity(reduce ? 0.35 : 0.7), radius: reduce ? 8 : 18)
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
     }
+}
+
+/// One glass orb for המוח. It scales while typing and pulses when an answer arrives.
+/// A still bloom stands in when motion should be quiet. The view does not render continuously.
+struct MemoryOrb: View {
+    var energy: CGFloat
+    var pulse: Int
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        Group {
+            if reduce || MotionGate.lowPower {
+                Image("BloomMark").resizable().renderingMode(.original).scaledToFit()
+            } else {
+                OrbScene(energy: energy, pulse: pulse)
+            }
+        }
+        .frame(width: 72, height: 72)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct OrbScene: UIViewRepresentable {
+    var energy: CGFloat
+    var pulse: Int
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView()
+        view.backgroundColor = .clear
+        view.antialiasingMode = .multisampling2X
+        view.preferredFramesPerSecond = 30
+        view.rendersContinuously = false
+        view.isPlaying = false
+        view.autoenablesDefaultLighting = false
+        let scene = SCNScene()
+        let sphere = SCNSphere(radius: 0.46)
+        sphere.segmentCount = 36
+        let glass = SCNMaterial()
+        glass.lightingModel = .physicallyBased
+        glass.diffuse.contents = UIColor(red: 0.18, green: 0.06, blue: 0.28, alpha: 1)
+        glass.emission.contents = UIColor(red: 0.72, green: 0.32, blue: 0.98, alpha: 1)
+        glass.emission.intensity = 0.55
+        glass.metalness.contents = 0.15
+        glass.roughness.contents = 0.06
+        glass.transparency = 0.78
+        glass.fresnelExponent = 1.4
+        sphere.materials = [glass]
+        let node = SCNNode(geometry: sphere)
+        node.name = "orb"
+        scene.rootNode.addChildNode(node)
+        func lamp(_ color: UIColor, _ position: SCNVector3, energy: CGFloat) {
+            let light = SCNLight()
+            light.type = .omni
+            light.color = color
+            light.intensity = energy
+            let lampNode = SCNNode()
+            lampNode.light = light
+            lampNode.position = position
+            scene.rootNode.addChildNode(lampNode)
+        }
+        lamp(UIColor(red: 0.25, green: 0.95, blue: 0.88, alpha: 1), SCNVector3(1.4, 0.6, 1.8), energy: 900)
+        lamp(UIColor(red: 0.98, green: 0.28, blue: 0.58, alpha: 1), SCNVector3(-1.5, -0.3, 1.2), energy: 700)
+        lamp(UIColor(red: 0.55, green: 0.30, blue: 1, alpha: 1), SCNVector3(0.2, 1.4, 0.4), energy: 500)
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        camera.position = SCNVector3(0, 0, 2.15)
+        scene.rootNode.addChildNode(camera)
+        view.scene = scene
+        view.pointOfView = camera
+        return view
+    }
+
+    func updateUIView(_ view: SCNView, context: Context) {
+        guard let node = view.scene?.rootNode.childNode(withName: "orb", recursively: false) else { return }
+        let scale = 0.84 + min(1, max(0, energy)) * 0.32
+        node.scale = SCNVector3(scale, scale * (0.92 + energy * 0.16), scale)
+        node.geometry?.firstMaterial?.emission.intensity = 0.4 + energy * 0.85
+        guard pulse != context.coordinator.lastPulse else { return }
+        context.coordinator.lastPulse = pulse
+        view.isPlaying = true
+        let up = SCNAction.scale(to: scale * 1.14, duration: 0.16)
+        let down = SCNAction.scale(to: scale, duration: 0.28)
+        node.runAction(SCNAction.sequence([up, down])) { view.isPlaying = false }
+    }
+
+    final class Coordinator { var lastPulse = 0 }
 }
 
 struct TopicConstellation: View {

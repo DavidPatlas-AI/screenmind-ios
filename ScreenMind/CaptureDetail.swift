@@ -83,8 +83,7 @@ struct CaptureDetail: View {
                                 Text("שאל על הצילום הזה")
                                     .frame(maxWidth: .infinity, minHeight: 48)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(NativeTheme.accentFill)
+                            .buttonStyle(AuroraProminentButtonStyle())
                             if onApproved != nil {
                                 Button("הבא") {
                                     library.update(shownID) { if $0.reviewedAt == nil { $0.reviewedAt = Date() } }

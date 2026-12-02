@@ -39,6 +39,7 @@ on:
       - cursor/rembloom-3d-mark-0c8d
       - feature/innovation-wave
       - redesign/calm-rembloom
+      - redesign/aurora-dark
 permissions:
   contents: read
 concurrency:

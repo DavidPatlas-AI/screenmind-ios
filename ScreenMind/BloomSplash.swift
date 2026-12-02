@@ -37,12 +37,12 @@ struct BloomSplash: View {
     var body: some View {
         if visible, mode != .hidden {
             ZStack {
-                NativeTheme.canvas.ignoresSafeArea()
+                AuroraField().ignoresSafeArea()
                 VStack(spacing: 28) {
                     Spacer(minLength: 24)
                     Group {
                         if mode == .still {
-                            Image("BloomMark")
+                            Image("BloomSplashStill")
                                 .resizable()
                                 .scaledToFit()
                                 .onAppear {
