@@ -42,7 +42,7 @@ enum HeroID {
 
 struct ScreenTitle: View {
     var text: String
-    @ScaledMetric(relativeTo: .largeTitle) private var size = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var size = 34
 
     var body: some View {
         Text(text)
@@ -102,15 +102,6 @@ struct DepthCard: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(scheme == .dark ? 0.12 : 0.55), lineWidth: 1)
-            )
-            .shadow(
-                color: Color(red: 0.09, green: 0.24, blue: 0.21).opacity(scheme == .dark ? 0.38 : 0.14),
-                radius: 14,
-                y: 8
-            )
     }
 }
 
@@ -125,13 +116,8 @@ struct DepthPressStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduce ? 0.97 : 1)
-            .rotation3DEffect(
-                .degrees(configuration.isPressed && !reduce ? 6 : 0),
-                axis: (x: 0.2, y: 1, z: 0),
-                perspective: 0.65
-            )
-            .animation(.spring(response: 0.32, dampingFraction: 0.62), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduce ? 0.98 : 1)
+            .animation(reduce ? nil : .spring(response: 0.32, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
@@ -252,10 +238,6 @@ struct ParallaxTilt: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .rotation3DEffect(.degrees(reduce ? 0 : Double(tilt.roll) * 14), axis: (x: 0, y: 1, z: 0), perspective: 0.55)
-            .rotation3DEffect(.degrees(reduce ? 0 : Double(tilt.pitch) * -10), axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-            .onAppear { DeviceTilt.shared.retain() }
-            .onDisappear { DeviceTilt.shared.release() }
     }
 }
 
@@ -265,34 +247,13 @@ struct BloomEmpty: View {
     @State private var lifted = false
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(NativeTheme.surface)
-                .frame(width: 96, height: 72)
-                .rotationEffect(.degrees(-8))
-                .offset(x: -26, y: lifted ? -6 : 4)
-                .shadow(color: Color(red: 0.09, green: 0.24, blue: 0.21).opacity(0.12), radius: 10, y: 6)
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(NativeTheme.mint)
-                .frame(width: 96, height: 72)
-                .rotationEffect(.degrees(8))
-                .offset(x: 24, y: lifted ? 4 : 8)
-            Image("BloomMark")
-                .resizable()
-                .renderingMode(.original)
-                .scaledToFit()
-                .frame(width: 64, height: 64)
-                .scaleEffect(lifted || reduce ? 1 : 0.92)
-                .rotationEffect(.degrees(lifted && !reduce ? 8 : 0))
-                .offset(y: lifted && !reduce ? -6 : 0)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 108)
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !reduce else { return }
-            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { lifted = true }
-        }
+        Image("BloomMark")
+            .resizable()
+            .renderingMode(.original)
+            .scaledToFit()
+            .frame(width: 72, height: 72)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
     }
 }
 

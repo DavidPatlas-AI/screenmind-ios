@@ -309,7 +309,7 @@ private struct SpatialBrainView: View {
                                 Text(node.subtitle).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "chevron.backward").font(.caption)
+                            Image(systemName: "chevron.forward").font(.caption)
                         }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }.buttonStyle(.plain)
                 }

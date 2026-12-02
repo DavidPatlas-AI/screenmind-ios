@@ -21,10 +21,10 @@ enum DepthTimelineModel {
     static func months(_ ordered: [Capture], calendar: Calendar = .current) -> [TimelineMonth] {
         let long = DateFormatter()
         long.locale = Locale(identifier: "he_IL")
-        long.setLocalizedDateFormatFromTemplate("MMMMyyyy")
+        long.dateFormat = "LLLL yyyy"
         let short = DateFormatter()
         short.locale = Locale(identifier: "he_IL")
-        short.setLocalizedDateFormatFromTemplate("MMMyy")
+        short.dateFormat = "LLLL"
         var result: [TimelineMonth] = []
         for (index, capture) in ordered.enumerated() {
             let parts = calendar.dateComponents([.year, .month], from: capture.sourceDate)
@@ -81,7 +81,6 @@ struct DepthTimelineView: View {
     @EnvironmentObject private var library: NativeLibrary
     var onAsk: ((String) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var position: CGFloat = 0
     @State private var dragStart: CGFloat?
     @State private var openedID: String?
@@ -91,12 +90,10 @@ struct DepthTimelineView: View {
         let months = DepthTimelineModel.months(items)
         Group {
             if items.isEmpty {
-                ContentUnavailableView("עוד אין זיכרונות בציר.", systemImage: "square.stack.3d.up",
+                ContentUnavailableView("עוד אין זיכרונות לפי חודשים.", systemImage: "calendar",
                                        description: Text("אחרי שמירת כמה צילומים הם יסתדרו כאן לפי תאריך."))
-            } else if reduce || voiceOver {
-                FlatTimeline(items: items, months: months) { openedID = $0 }
             } else {
-                depthStack(items: items, months: months)
+                FlatTimeline(items: items, months: months) { openedID = $0 }
             }
         }
         .background(NativeTheme.canvas)
@@ -180,7 +177,7 @@ struct DepthTimelineView: View {
                 .font(.title3.bold())
                 .foregroundStyle(NativeTheme.ink)
                 .contentTransition(.numericText())
-            Text("\(index + 1) מתוך \(total) · החלק למעלה כדי לחזור אחורה בזמן")
+            Text("\(index + 1) מתוך \(total)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -360,7 +357,7 @@ private struct FlatTimeline: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                 }
-                .background(.bar)
+                .background(NativeTheme.canvas)
             }
         }
     }

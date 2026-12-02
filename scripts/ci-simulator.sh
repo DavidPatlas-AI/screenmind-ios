@@ -28,8 +28,34 @@ subprocess.check_call(["sudo", "xcode-select", "-s", str(best)])
 PY
 
 xcodebuild -version | tee ci-results/xcode-version.txt
+
+# The redesign is reviewed on an iPhone 12-size simulator. Create that device when
+# the installed runtime still has the iPhone 12 type and it is not already present.
+if [ "${SCREENMIND_PHONE:-}" = "12" ]; then
+  python3 - <<'PY'
+import json, subprocess
+devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+for group in devices.get("devices", {}).values():
+    for device in group:
+        name = device.get("name", "")
+        if name == "iPhone 12" and device.get("isAvailable") is True:
+            raise SystemExit
+types = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devicetypes", "-j"]))
+phone = next((item.get("identifier") for item in types.get("devicetypes", []) if item.get("name") == "iPhone 12"), None)
+runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "available", "-j"]))
+runtime = None
+for item in runtimes.get("runtimes", []):
+    if item.get("isAvailable") and "iOS" in item.get("name", ""):
+        runtime = item.get("identifier")
+if phone and runtime:
+    subprocess.check_call(["xcrun", "simctl", "create", "iPhone 12", phone, runtime])
+PY
+fi
+
 xcrun simctl list devices available -j > ci-results/simulators.json
-SIMULATOR_ID="$(python3 scripts/select_simulator.py ci-results/simulators.json)"
+PHONE_MODE=""
+if [ "${SCREENMIND_PHONE:-}" = "12" ]; then PHONE_MODE="iphone12"; fi
+SIMULATOR_ID="$(python3 scripts/select_simulator.py ci-results/simulators.json $PHONE_MODE)"
 printf 'Selected simulator: %s\n' "$SIMULATOR_ID" | tee ci-results/simulator.txt
 python3 - <<PY
 import json

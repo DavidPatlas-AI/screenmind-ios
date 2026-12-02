@@ -14,8 +14,13 @@ struct RembloomWidgetBundle: WidgetBundle {
 enum WidgetTheme {
     static let accent = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.49, green: 0.78, blue: 0.72, alpha: 1)
-            : UIColor(red: 0.11, green: 0.40, blue: 0.36, alpha: 1)
+            ? UIColor(red: 0.62, green: 0.86, blue: 0.80, alpha: 1)
+            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
+    })
+    static let accentFill = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.16, green: 0.46, blue: 0.42, alpha: 1)
+            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
     })
     static let mint = Color(red: 0.49, green: 0.85, blue: 0.76)
     static let todayURL = URL(string: "rembloom://today")!
@@ -109,16 +114,12 @@ struct TodayWidget: Widget {
 }
 
 struct WidgetBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        LinearGradient(
-            colors: scheme == .dark
-                ? [Color(red: 0.08, green: 0.12, blue: 0.11), Color(red: 0.12, green: 0.21, blue: 0.19)]
-                : [Color(red: 0.96, green: 0.94, blue: 0.89), Color(red: 0.84, green: 0.93, blue: 0.89)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.07, green: 0.075, blue: 0.073, alpha: 1)
+                : UIColor(red: 0.965, green: 0.957, blue: 0.937, alpha: 1)
+        })
     }
 }
 
@@ -143,14 +144,14 @@ struct TodayWidgetView: View {
     }
 
     private var inline: some View {
-        Label(items.isEmpty ? "הכול רגוע היום" : "\(items.count) דברים לעשות היום", systemImage: "leaf")
+        Label(items.isEmpty ? "הכול רגוע היום" : "\(items.count) דברים לעשות היום", systemImage: "sun.max")
     }
 
     private var circular: some View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Image(systemName: "leaf.fill").font(.caption)
+                Image(systemName: "sun.max.fill").font(.caption)
                 Text("\(items.count)").font(.title3.bold())
             }
         }
@@ -180,7 +181,7 @@ struct TodayWidgetView: View {
     private var small: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Image(systemName: "leaf.fill").foregroundStyle(WidgetTheme.accent)
+                Image(systemName: "sun.max.fill").foregroundStyle(WidgetTheme.accent)
                 Text("היום").font(.caption.weight(.bold)).foregroundStyle(WidgetTheme.accent)
             }
             if let first = items.first {
@@ -213,7 +214,7 @@ struct TodayWidgetView: View {
     private func list(limit: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "leaf.fill").foregroundStyle(WidgetTheme.accent)
+                Image(systemName: "sun.max.fill").foregroundStyle(WidgetTheme.accent)
                 Text("מה עושים היום").font(.subheadline.weight(.bold))
                 Spacer(minLength: 0)
                 Text("\(entry.snapshot.total) זיכרונות").font(.caption2).foregroundStyle(.secondary)
@@ -268,7 +269,7 @@ struct TodayWidgetView: View {
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(WidgetTheme.accent, in: Circle())
+                .background(WidgetTheme.accentFill, in: Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("בוצע: \(item.title)")

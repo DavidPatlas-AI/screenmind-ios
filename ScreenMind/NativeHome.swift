@@ -22,10 +22,10 @@ struct NativeHome: View {
     var body: some View {
         TabView(selection: $tab) {
             tabPage(tag: 0) { gallery.toolbar { toolbar } }
-                .tabItem { Label { Text("הזיכרון") } icon: { BloomTabIcon(tab: 0, selected: tab == 0) } }.tag(0)
+                .tabItem { Label("הזיכרון", systemImage: CalmSymbol.tab(0)) }.tag(0)
             tabPage(tag: 1) {
                 CollectionsGalleryView(open: { selected = $0 }, focus: $brainTopic).toolbar { toolbar }
-            }.tabItem { Label { Text("האוספים") } icon: { BloomTabIcon(tab: 1, selected: tab == 1) } }.tag(1)
+            }.tabItem { Label("האוספים", systemImage: CalmSymbol.tab(1)) }.tag(1)
             tabPage(tag: 2) {
                 AskMemoryView(
                     open: { selected = $0 },
@@ -36,11 +36,12 @@ struct NativeHome: View {
                         tab = 1
                     }
                 ).toolbar { toolbar }
-            }.tabItem { Label { Text("המוח") } icon: { BloomTabIcon(tab: 2, selected: tab == 2) } }.tag(2)
+            }.tabItem { Label("המוח", systemImage: CalmSymbol.tab(2)) }.tag(2)
             tabPage(tag: 3) {
                 TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
-            }.tabItem { Label { Text("היום שלי") } icon: { BloomTabIcon(tab: 3, selected: tab == 3) } }.tag(3)
+            }.tabItem { Label("היום שלי", systemImage: CalmSymbol.tab(3)) }.tag(3)
         }
+        .tint(NativeTheme.accent)
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .sensoryFeedback(.selection, trigger: tab)
@@ -151,8 +152,8 @@ struct NativeHome: View {
     private func tabPage<Content: View>(tag: Int, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack { content().screenMindBars() }
             .background(NativeTheme.canvas)
-            .padding(.bottom, 28)
-            .background(NativeTheme.canvas)
+            .toolbarBackground(NativeTheme.canvas, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .modifier(TabSettle(active: tab == tag))
     }
 
@@ -248,7 +249,7 @@ struct SpaceOfferBar: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial)
+            .background(NativeTheme.surface)
             .accessibilityElement(children: .contain)
         }
     }
@@ -270,7 +271,7 @@ struct ScanProgressBar: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .modifier(ScanShimmer())
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 16)
@@ -280,7 +281,7 @@ struct ScanProgressBar: View {
                     Text(library.progress).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(.ultraThinMaterial, in: Capsule())
+                .background(NativeTheme.surface, in: Capsule())
                 .padding(.horizontal, 16)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(library.progress)
@@ -334,7 +335,7 @@ struct FirstRunTour: View {
                     .padding(.top, 4)
                 }
                 .padding(22)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .depthCard(radius: 28)
                 .padding(.horizontal, 24)
                 .sensoryFeedback(.selection, trigger: step)
@@ -353,7 +354,6 @@ struct InnovationHooks: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay { TabBarGlassSheen() }
             .task { TodayBridge.schedule(library) }
             .onChange(of: library.captures) { _, _ in TodayBridge.schedule(library) }
             .onChange(of: scenePhase) { _, phase in

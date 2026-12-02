@@ -109,7 +109,7 @@ struct NativeCollectionsView: View {
                                 Text("גלה מונחים משותפים ומקורות קשורים").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary)
                         }.padding(14).background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
                     }.buttonStyle(.plain)
                 }
@@ -134,7 +134,7 @@ struct NativeCollectionsView: View {
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Image(systemName: "chevron.backward").foregroundStyle(.secondary).font(.caption)
+                                    Image(systemName: "chevron.forward").foregroundStyle(.secondary).font(.caption)
                                 }.padding(12).background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
                             }.buttonStyle(.plain)
                         }
@@ -241,6 +241,7 @@ struct NativeSettingsView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { Link("פתח הגדרות הרשאה", destination: url) }
                 }
                 Section("לפני שמפנים") {
+                    NavigationLink { AlbumCleanupView() } label: { Label("בדוק מה אפשר לפנות", systemImage: "square.grid.2x2") }
                     NavigationLink { BackupInspectionView() } label: { Label("גיבוי ושחזור ספרייה", systemImage: "checkmark.shield") }
                     Text("הארכיון המקומי עלול להימחק בהסרת האפליקציה. ייצא עותק נוסף ל־Files, ובדוק שאתה יכול לפתוח את המקורות.")
                     Text("מחיקה מתמונות עשויה להסתנכרן לכל המכשירים עם iCloud Photos. היא אינה מבטיחה פינוי נפח מיידי.")

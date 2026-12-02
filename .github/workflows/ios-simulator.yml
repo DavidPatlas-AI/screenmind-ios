@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - cursor/screenshot-prompt-fda0
+      - redesign/calm-rembloom
 
 permissions:
   contents: read
@@ -29,6 +30,8 @@ jobs:
       - name: Check simulator selection
         run: python3 -B scripts/test_select_simulator.py
       - name: Build and run unit tests and XCUITests on a recent iPhone simulator
+        env:
+          SCREENMIND_PHONE: ${{ github.ref_name == 'redesign/calm-rembloom' && '12' || '' }}
         run: bash scripts/ci-simulator.sh
       - name: Upload simulator screenshots
         if: always()

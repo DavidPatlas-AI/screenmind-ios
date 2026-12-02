@@ -204,7 +204,7 @@ struct ProjectTimelineView: View {
                                     Text(capture.displayTitle).font(.headline).lineLimit(3)
                                     Text(capture.text).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                                 }.frame(maxWidth: .infinity, alignment: .leading)
-                                Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary)
                             }.padding(12).background(NativeTheme.surface, in: RoundedRectangle(cornerRadius: 16))
                         }.buttonStyle(.plain)
                     }

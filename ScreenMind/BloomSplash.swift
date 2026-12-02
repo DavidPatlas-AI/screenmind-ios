@@ -37,31 +37,34 @@ struct BloomSplash: View {
     var body: some View {
         if visible, mode != .hidden {
             ZStack {
-                plate.ignoresSafeArea()
-                if mode == .still {
-                    Image("BloomSplashStill")
-                        .resizable()
-                        .scaledToFit()
-                        .scaleEffect(1.35)
-                        .frame(maxWidth: 460)
-                        .accessibilityHidden(true)
-                        .onAppear {
-                            guard !ProcessInfo.processInfo.arguments.contains("-UITestSplash") else { return }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { dismiss() }
+                NativeTheme.canvas.ignoresSafeArea()
+                VStack(spacing: 28) {
+                    Spacer(minLength: 24)
+                    Group {
+                        if mode == .still {
+                            Image("BloomSplashStill")
+                                .resizable()
+                                .scaledToFit()
+                                .onAppear {
+                                    guard !ProcessInfo.processInfo.arguments.contains("-UITestSplash") else { return }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { dismiss() }
+                                }
+                        } else if let url = videoURL {
+                            BloomPlayer(url: url, onEnd: dismiss)
+                                .aspectRatio(1, contentMode: .fit)
                         }
-                } else if let url = videoURL {
-                    BloomPlayer(url: url, onEnd: dismiss)
-                        .aspectRatio(1, contentMode: .fit)
-                        .scaleEffect(1.35)
-                        .frame(maxWidth: 460)
-                        .accessibilityHidden(true)
-                }
-                VStack {
-                    Spacer()
+                    }
+                    .frame(maxWidth: 220)
+                    .accessibilityHidden(true)
+                    Text("הצילומים ששמרת, מסודרים וניתנים לחיפוש במכשיר.")
+                        .font(.body)
+                        .foregroundStyle(NativeTheme.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
                     Button("דלג על הפתיח", action: dismiss)
                         .buttonStyle(.bordered)
                         .tint(NativeTheme.accent)
-                        .padding(.bottom, 28)
+                    Spacer(minLength: 24)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -71,13 +74,6 @@ struct BloomSplash: View {
                 if mode == .video, videoURL == nil { dismiss() }
             }
         }
-    }
-
-    /// Matches the rendered plate. The bloom video is not the app canvas color.
-    private var plate: Color {
-        scheme == .dark
-            ? Color(red: 89.0 / 255, green: 93.0 / 255, blue: 89.0 / 255)
-            : Color(red: 1, green: 0.998, blue: 0.980)
     }
 
     private var videoURL: URL? {

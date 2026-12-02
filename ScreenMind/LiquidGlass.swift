@@ -15,13 +15,7 @@ struct LiquidGlass<S: InsettableShape>: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .background(NativeTheme.surface, in: shape)
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 1))
-        } else {
-            glass(content)
-        }
+        content.background(NativeTheme.surface, in: shape)
     }
 
     @ViewBuilder private func glass(_ content: Content) -> some View {
@@ -147,56 +141,12 @@ struct GlassSheetStyle: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-        } else if reduceTransparency {
-            content
-        } else {
-            content
-                .presentationBackground {
-                    ZStack {
-                        Rectangle().fill(.regularMaterial)
-                        GlassSheen(shape: Rectangle(), strength: 0.8)
-                    }
-                }
-                .presentationCornerRadius(30)
-        }
+        content.presentationBackground(NativeTheme.canvas)
     }
 }
 
 /// A moving sheen over the system tab bar on iOS 17 to 25. On iOS 26 the tab bar is
 /// already Liquid Glass, so this draws nothing. It never takes touches.
 struct TabBarGlassSheen: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            Color.clear.frame(width: 0, height: 0)
-        } else if reduceTransparency {
-            Color.clear.frame(width: 0, height: 0)
-        } else {
-            GeometryReader { proxy in
-                let inset = proxy.safeAreaInsets.bottom
-                VStack(spacing: 0) {
-                    Rectangle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0), Color.white.opacity(scheme == .dark ? 0.28 : 0.9), Color.white.opacity(0)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(height: 0.75)
-                    GlassSheen(shape: Rectangle(), strength: 0.55)
-                }
-                .frame(height: 49 + inset)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .offset(y: inset)
-            }
-            .ignoresSafeArea(.keyboard)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
+    var body: some View { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
 }
