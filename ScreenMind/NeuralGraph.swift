@@ -362,12 +362,11 @@ struct NeuralMap: View {
         let count = max(model.nodes.count, 1)
         let focus = model.nodes.first { $0.id == focusID }
         return model.nodes.enumerated().map { index, node in
-            let turns = Double(index) / Double(count)
-            let angle = turns * .pi * 2
-            let radius = 0.55 + 0.35 * (1 - Double(min(node.count, 8)) / 8)
+            let angle = Double(index) * 2.399963
+            let radius = 0.72 + 0.28 * (1 - Double(min(node.count, 8)) / 8)
             var x = cos(angle) * radius
-            var y = sin(angle * 2) * 0.42
-            var z = sin(angle) * 0.7
+            var y = sin(angle) * radius * 0.78
+            var z = sin(angle * 1.7) * 0.85
             if let focus, node.id != focus.id, !focused(node.id) {
                 x *= 1.25; y *= 1.25; z *= 1.15
             } else if focus != nil, node.id != focusID {
@@ -380,13 +379,15 @@ struct NeuralMap: View {
             let z1 = x * sy + z * cy
             let y1 = (y + drift) * cp - z1 * sp
             let z2 = (y + drift) * sp + z1 * cp
-            let depth = 2.6 + z2
-            let scale = CGFloat(zoom) * CGFloat(1.15 / depth)
+            let depth = 2.4 + z2
+            let perspective = CGFloat(1.35 / depth)
+            let spread = min(size.width, size.height) * 0.62 * CGFloat(zoom)
             let point = CGPoint(
-                x: size.width / 2 + CGFloat(x1) * min(size.width, size.height) * 0.42 * scale,
-                y: size.height / 2 + CGFloat(y1) * min(size.width, size.height) * 0.42 * scale
+                x: size.width / 2 + CGFloat(x1) * spread * perspective,
+                y: size.height / 2 + CGFloat(y1) * spread * perspective
             )
-            return Placed(node: node, point: point, depth: z2, scale: max(0.55, min(1.35, scale)))
+            let scale = max(0.72, min(1.25, perspective * CGFloat(zoom)))
+            return Placed(node: node, point: point, depth: z2, scale: scale)
         }
     }
 
