@@ -234,6 +234,7 @@ struct NativeSettingsView: View {
                     Label("מקורות וטקסט נשמרים מקומית", systemImage: "externaldrive")
                     Label("מיון מקומי כברירת מחדל; AI חיצוני רק בהסכמה", systemImage: "lock.shield")
                     Text("עברית ואנגלית מזוהות במכשיר עם Tesseract. כשאין עברית בתמונה, הזיהוי יכול להשתמש ב־Vision. שורת המצב לא נכנסת לטקסט. אפשר לתקן הכול.")
+                        .accessibilityIdentifier("settings.onDevice")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("גישה לתמונות") {

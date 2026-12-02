@@ -8,6 +8,7 @@ struct MemoryGallery: View {
     @State private var showCleanupOptions = false
     @State private var openedID: String?
     @State private var opens = 0
+    @State private var pageWidth: CGFloat = 390
     var hero: Namespace.ID
     let onSearch: () -> Void
     let onAsk: (String) -> Void
@@ -95,9 +96,16 @@ struct MemoryGallery: View {
                 }
             }
             .padding(.top, 8)
-            .padding(.bottom, 28)
+            .padding(.bottom, 96)
+            .frame(width: max(pageWidth, 1), alignment: .leading)
         }
         .background(NativeTheme.canvas)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: PageWidthKey.self, value: proxy.size.width)
+            }
+        }
+        .onPreferenceChange(PageWidthKey.self) { if $0 > 1 { pageWidth = $0 } }
         .accessibilityIdentifier("home.gallery")
         .navigationDestination(item: $openedID) { id in
             CaptureDetail(id: id, hero: id == visible.first?.id ? hero : nil, onAsk: { question in
@@ -263,9 +271,7 @@ struct MemoryPoster: View {
             }
         }
         .buttonStyle(DepthPressStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -288,9 +294,7 @@ struct MemoryTile: View {
             }
         }
         .buttonStyle(DepthPressStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -616,9 +620,7 @@ struct CollectionsGalleryView: View {
                         }
                         .buttonStyle(DepthPressStyle())
                         .riseIn(index: index)
-                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(cluster.title)
-                        .accessibilityAddTraits(.isButton)
                     }
                 }
                 if !topics.isEmpty {
@@ -630,15 +632,13 @@ struct CollectionsGalleryView: View {
                         }
                         .buttonStyle(DepthPressStyle())
                         .riseIn(index: index)
-                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(topic.name)
-                        .accessibilityAddTraits(.isButton)
                     }
                 }
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 28)
+            .padding(.bottom, 96)
         }
         .background(NativeTheme.canvas)
         .background {
@@ -674,6 +674,7 @@ struct CollectionsGalleryView: View {
                 Text("\(items.count) צילומים")
                     .font(.subheadline)
                     .foregroundStyle(NativeTheme.secondary)
+                    .accessibilityHidden(true)
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.forward")
@@ -791,7 +792,7 @@ struct TodayMemoryView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 28)
+            .padding(.bottom, 96)
         }
         .background(NativeTheme.canvas)
         .sensoryFeedback(.impact(weight: .light), trigger: note)
@@ -892,4 +893,9 @@ private struct ChipWrap: Layout {
         if !current.isEmpty { lines.append(current) }
         return lines
     }
+}
+
+private struct PageWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 390
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

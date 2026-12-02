@@ -42,7 +42,7 @@ struct BloomSplash: View {
                     Spacer(minLength: 24)
                     Group {
                         if mode == .still {
-                            Image("BloomSplashStill")
+                            Image("BloomMark")
                                 .resizable()
                                 .scaledToFit()
                                 .onAppear {

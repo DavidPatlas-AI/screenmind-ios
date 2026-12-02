@@ -51,7 +51,7 @@ final class ScreenMindUITests: XCTestCase {
         sleep(1)
         snap("27-bloom-splash")
         skip.tap()
-        let source = app.buttons["שולחן אלון"]
+        let source = app.buttons["שולחן אלון"].firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 8))
         source.tap()
         XCTAssertTrue(app.buttons["הצג טקסט"].waitForExistence(timeout: 5))
@@ -91,7 +91,7 @@ final class ScreenMindUITests: XCTestCase {
 
     func testSeededBrainOpensATopicAndRereadsTheSource() {
         let app = launch(["-UITestSeed"])
-        let source = app.buttons["שולחן אלון"]
+        let source = app.buttons["שולחן אלון"].firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 8))
         snap("20-home-gallery")
         source.tap()
@@ -122,13 +122,13 @@ final class ScreenMindUITests: XCTestCase {
         let home = app.buttons["הבית"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         home.tap()
-        XCTAssertTrue(app.buttons["שולחן אלון"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 8))
         snap("13-knowledge-topics")
     }
 
     func testReviewAsksWhyTheScreenshotWasSaved() {
         let app = launch(["-UITestSeed"])
-        let source = app.buttons["שולחן אלון"]
+        let source = app.buttons["שולחן אלון"].firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 8))
         source.tap()
         XCTAssertTrue(app.buttons["הצג טקסט"].waitForExistence(timeout: 5))
@@ -139,7 +139,7 @@ final class ScreenMindUITests: XCTestCase {
 
     func testFavoriteSurvivesRelaunch() {
         let app = launch(["-UITestSeed"])
-        let tile = app.buttons["שולחן אלון"]
+        let tile = app.buttons["שולחן אלון"].firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 8))
         tile.tap()
         let add = app.buttons["הוסף למועדפים"]
@@ -149,8 +149,8 @@ final class ScreenMindUITests: XCTestCase {
         app.terminate()
 
         let again = launch(["-UITestSkipSplash"])
-        XCTAssertTrue(again.buttons["שולחן אלון"].waitForExistence(timeout: 8))
-        again.buttons["שולחן אלון"].tap()
+        XCTAssertTrue(again.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 8))
+        again.buttons["שולחן אלון"].firstMatch.tap()
         XCTAssertTrue(again.buttons["הסר ממועדפים"].waitForExistence(timeout: 8))
         snap("05-favorite-kept")
     }
@@ -175,7 +175,9 @@ final class ScreenMindUITests: XCTestCase {
     func testSettingsDescribeOnDeviceHebrew() {
         let app = launch(["-UITestReset"])
         app.buttons["הגדרות ופרטיות"].tap()
-        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Tesseract")).firstMatch
+        XCTAssertTrue(app.navigationBars["פרטיות והגדרות"].waitForExistence(timeout: 5))
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR identifier == %@", "Tesseract", "settings.onDevice")).firstMatch
+        for _ in 0..<5 where !note.exists { app.swipeUp() }
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         snap("06-settings-on-device")
     }
@@ -271,7 +273,7 @@ final class ScreenMindUITests: XCTestCase {
 
     func testInnovationWaveGardenSearchAndTimeline() {
         let app = launch(["-UITestSeed"])
-        XCTAssertTrue(app.buttons["שולחן אלון"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 8))
         snap("30-home-liquid-glass")
         let timeline = app.descendants(matching: .any).matching(identifier: "home.timeline").firstMatch
         XCTAssertTrue(timeline.waitForExistence(timeout: 5))
@@ -296,7 +298,7 @@ final class ScreenMindUITests: XCTestCase {
 
     func testInnovationWaveInDarkMode() {
         let app = launch(["-UITestSeed", "-UITestDark"])
-        XCTAssertTrue(app.buttons["שולחן אלון"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 8))
         snap("calm-dark-home")
         app.tabBars.buttons["המוח"].tap()
         XCTAssertTrue(app.staticTexts["המוח"].waitForExistence(timeout: 6))
@@ -312,7 +314,7 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(skip.waitForExistence(timeout: 6))
         snap("calm-light-splash")
         skip.tap()
-        let hero = light.buttons["שולחן אלון"]
+        let hero = light.buttons["שולחן אלון"].firstMatch
         XCTAssertTrue(hero.waitForExistence(timeout: 8))
         snap("calm-light-home")
         hero.tap()
