@@ -370,9 +370,9 @@ final class ScreenMindUITests: XCTestCase {
         stack.swipeUp()
         sleep(1)
         snap("\(prefix)-05-timeline-scrolled")
-        goBack(app, labels: ["הזיכרון"])
-
-        XCTAssertTrue(hero.waitForExistence(timeout: 5))
+        goBack(app)
+        if !hero.waitForExistence(timeout: 3) { app.swipeDown() }
+        XCTAssertTrue(hero.waitForExistence(timeout: 6))
         hero.tap()
         XCTAssertTrue(app.buttons["הצג טקסט"].waitForExistence(timeout: 5))
         sleep(1)
@@ -380,7 +380,7 @@ final class ScreenMindUITests: XCTestCase {
         app.buttons["הצג טקסט"].tap()
         sleep(1)
         snap("\(prefix)-07-detail-text")
-        goBack(app, labels: ["הזיכרון"])
+        goBack(app)
 
         app.tabBars.buttons["האוספים"].tap()
         let recipes = app.buttons["מתכונים"]
@@ -392,7 +392,7 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(opened.waitForExistence(timeout: 6))
         sleep(1)
         snap("\(prefix)-09-collection")
-        goBack(app, labels: ["האוספים"])
+        goBack(app)
 
         app.tabBars.buttons["המוח"].tap()
         let garden = app.descendants(matching: .any).matching(identifier: "brain.garden").firstMatch
@@ -434,11 +434,27 @@ final class ScreenMindUITests: XCTestCase {
         app.terminate()
     }
 
-    private func goBack(_ app: XCUIApplication, labels: [String]) {
-        let predicate = NSPredicate(format: "label IN %@", labels)
-        let button = app.navigationBars.buttons.matching(predicate).firstMatch
-        if button.waitForExistence(timeout: 3) {
-            button.tap()
+    /// The pushed screens have no previous navigation title, so the back control
+    /// is a chevron rather than the tab name.
+    private func goBack(_ app: XCUIApplication) {
+        let buttons = app.navigationBars.buttons
+        let ignored: Set<String> = ["הגדרות ופרטיות", "שמור צילומים", "עוד", "הצג טקסט"]
+        let preferred = ["הזיכרון", "האוספים", "המוח", "היום שלי", "Back", "חזרה"]
+        for label in preferred {
+            let button = buttons[label]
+            if button.exists, button.isHittable {
+                button.tap()
+                return
+            }
         }
+        for index in 0..<buttons.count {
+            let button = buttons.element(boundBy: index)
+            guard button.exists, button.isHittable, !ignored.contains(button.label) else { continue }
+            button.tap()
+            return
+        }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45))
+        start.press(forDuration: 0.05, thenDragTo: end)
     }
 }
