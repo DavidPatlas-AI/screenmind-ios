@@ -154,14 +154,12 @@ struct MemoryGallery: View {
                 }
             }
             .padding(.bottom, 8)
-            .background(
+            .background(alignment: .top) {
                 UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 30, style: .continuous)
                     .fill(Color(red: 0.04, green: 0.06, blue: 0.12).opacity(0.94))
-                    .overlay(alignment: .top) {
-                        UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 30, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-                    }
-            )
+                UnevenRoundedRectangle(topLeadingRadius: 30, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 30, style: .continuous)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            }
         }
     }
 
@@ -964,7 +962,7 @@ struct CollectionsGalleryView: View {
                                         .lineLimit(1)
                                     Text("\(topic.items.count)")
                                         .font(.caption.weight(.bold))
-                                        .foregroundStyle(V3Icon.tint(topic.name))
+                                        .foregroundStyle(V3Icon.color(topic.name))
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(12)

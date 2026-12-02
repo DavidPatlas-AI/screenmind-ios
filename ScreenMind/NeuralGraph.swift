@@ -224,6 +224,11 @@ enum V3Icon {
         }
     }
 
+    static func color(_ label: String) -> Color {
+        let tint = tint(label)
+        return Color(red: tint.0, green: tint.1, blue: tint.2)
+    }
+
     static func tint(_ label: String) -> (Double, Double, Double) {
         switch label {
         case "מתכונים": return (1, 0.48, 0.27)
