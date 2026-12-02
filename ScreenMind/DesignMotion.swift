@@ -8,7 +8,13 @@ import UIKit
 enum MotionGate {
     static var reduce: Bool { UIAccessibility.isReduceMotionEnabled }
     static var lowPower: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled }
-    static var quiet: Bool { reduce || lowPower }
+    /// UI tests launch under XCTest. A repeating animation keeps the app from
+    /// going idle, so `launch()` times out and the next test cannot terminate it.
+    static var uiTest: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-UITest") }
+    }
+    static var quiet: Bool { reduce || lowPower || uiTest }
 }
 
 struct TopicStar: Identifiable, Equatable, Sendable {
