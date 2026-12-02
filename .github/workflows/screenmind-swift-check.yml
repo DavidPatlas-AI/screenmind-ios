@@ -1,7 +1,9 @@
 name: ScreenMind Swift checks
 on:
   push:
-    branches: [screenmind-v2-memory-answers]
+    branches:
+      - screenmind-v2-memory-answers
+      - redesign/aurora-dark
   pull_request:
   workflow_dispatch:
 permissions:

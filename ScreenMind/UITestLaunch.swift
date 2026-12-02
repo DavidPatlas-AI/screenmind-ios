@@ -126,17 +126,107 @@ enum UITestLaunch {
         ScanLedgerStore.save(ledger, vault: vault)
     }
 
+    /// Dark mini screenshots for the harness. Six kinds, shifted per index so neighbors don't match.
     private static func png(index: Int) -> Data {
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 280, height: 200))
+        let size = CGSize(width: 360, height: 480)
+        let renderer = UIGraphicsImageRenderer(size: size)
         return renderer.pngData { context in
-            let tone = CGFloat(index % 6) / 6
-            UIColor(red: 0.93, green: 0.90 - tone * 0.08, blue: 0.82, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 280, height: 200))
-            UIColor(red: 0.42 + tone * 0.25, green: 0.26, blue: 0.16, alpha: 1).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 70, y: 36, width: 140, height: 108))
-            UIColor.white.withAlphaComponent(0.35).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 8, height: CGFloat(12 + index % 20)))
+            let ctx = context.cgContext
+            UIColor(red: 0.04, green: 0.04, blue: 0.07, alpha: 1).setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            let kind = index % 6
+            let shift = CGFloat(index % 5) * 0.04
+            switch kind {
+            case 0: drawRecipe(ctx, shift: shift)
+            case 1: drawReceipt(ctx, shift: shift)
+            case 2: drawApartment(ctx, shift: shift)
+            case 3: drawProduct(ctx, shift: shift)
+            case 4: drawChat(ctx, shift: shift)
+            default: drawArticle(ctx, shift: shift)
+            }
         }
+    }
+
+    private static func drawRecipe(_ ctx: CGContext, shift: CGFloat) {
+        UIColor(red: 0.85, green: 0.28 + shift, blue: 0.18, alpha: 1).setFill()
+        ctx.fill(CGRect(x: 0, y: 0, width: 360, height: 250))
+        UIColor(red: 0.95, green: 0.62, blue: 0.18, alpha: 1).setFill()
+        ctx.fillEllipse(in: CGRect(x: 90, y: 48, width: 180, height: 150))
+        UIColor(red: 0.18, green: 0.55, blue: 0.28, alpha: 1).setFill()
+        ctx.fillEllipse(in: CGRect(x: 150, y: 90, width: 70, height: 46))
+        bar(ctx, x: 24, y: 280, w: 200, h: 18, color: UIColor(white: 1, alpha: 0.9))
+        bar(ctx, x: 24, y: 314, w: 140, h: 10, color: UIColor(white: 1, alpha: 0.35))
+        pill(ctx, x: 24, y: 350, w: 88, h: 28, color: UIColor(red: 1, green: 0.55, blue: 0.25, alpha: 1))
+    }
+
+    private static func drawReceipt(_ ctx: CGContext, shift: CGFloat) {
+        UIColor(red: 0.10, green: 0.11, blue: 0.16, alpha: 1).setFill()
+        ctx.fill(CGRect(x: 28, y: 36, width: 304, height: 408))
+        bar(ctx, x: 52, y: 64, w: 120, h: 14, color: UIColor(red: 0.4, green: 0.95, blue: 0.9, alpha: 1))
+        for row in 0..<6 {
+            let y = CGFloat(110 + row * 36)
+            bar(ctx, x: 52, y: y, w: 160, h: 8, color: UIColor(white: 1, alpha: 0.75))
+            bar(ctx, x: 240, y: y, w: 64, h: 8, color: UIColor(white: 1, alpha: 0.45))
+        }
+        bar(ctx, x: 52, y: 360, w: 256, h: 2, color: UIColor(white: 1, alpha: 0.2))
+        bar(ctx, x: 180, y: 384, w: 120, h: 22, color: UIColor(red: 1, green: 0.82 - shift, blue: 0.35, alpha: 1))
+    }
+
+    private static func drawApartment(_ ctx: CGContext, shift: CGFloat) {
+        UIColor(red: 0.12, green: 0.28 + shift, blue: 0.36, alpha: 1).setFill()
+        ctx.fill(CGRect(x: 0, y: 0, width: 360, height: 280))
+        UIColor(red: 0.95, green: 0.72, blue: 0.32, alpha: 0.9).setFill()
+        ctx.fillEllipse(in: CGRect(x: 40, y: 36, width: 70, height: 70))
+        UIColor(red: 0.18, green: 0.16, blue: 0.28, alpha: 1).setFill()
+        ctx.fill(CGRect(x: 70, y: 150, width: 220, height: 130))
+        UIColor(red: 0.45, green: 0.75, blue: 0.95, alpha: 0.85).setFill()
+        ctx.fill(CGRect(x: 92, y: 168, width: 70, height: 70))
+        ctx.fill(CGRect(x: 180, y: 168, width: 70, height: 70))
+        bar(ctx, x: 24, y: 310, w: 180, h: 18, color: UIColor(white: 1, alpha: 0.92))
+        bar(ctx, x: 24, y: 344, w: 120, h: 12, color: UIColor(red: 0.4, green: 0.9, blue: 0.75, alpha: 1))
+        pill(ctx, x: 24, y: 390, w: 110, h: 32, color: UIColor(red: 0.35, green: 0.78, blue: 0.62, alpha: 1))
+    }
+
+    private static func drawProduct(_ ctx: CGContext, shift: CGFloat) {
+        UIColor(red: 0.16, green: 0.08, blue: 0.22, alpha: 1).setFill()
+        ctx.fill(CGRect(origin: .zero, size: CGSize(width: 360, height: 480)))
+        UIColor(red: 0.93, green: 0.28 + shift, blue: 0.55, alpha: 1).setFill()
+        ctx.fillEllipse(in: CGRect(x: 70, y: 50, width: 220, height: 220))
+        UIColor(red: 0.35, green: 0.85, blue: 0.95, alpha: 1).setFill()
+        ctx.fillEllipse(in: CGRect(x: 130, y: 110, width: 90, height: 90))
+        bar(ctx, x: 28, y: 310, w: 210, h: 18, color: UIColor(white: 1, alpha: 0.92))
+        bar(ctx, x: 28, y: 344, w: 90, h: 22, color: UIColor(red: 0.98, green: 0.45, blue: 0.7, alpha: 1))
+        pill(ctx, x: 28, y: 400, w: 140, h: 36, color: UIColor(red: 0.55, green: 0.36, blue: 0.96, alpha: 1))
+    }
+
+    private static func drawChat(_ ctx: CGContext, shift: CGFloat) {
+        pill(ctx, x: 24, y: 40, w: 210, h: 64, color: UIColor(red: 0.45, green: 0.28 + shift, blue: 0.9, alpha: 1))
+        pill(ctx, x: 130, y: 124, w: 200, h: 52, color: UIColor(red: 0.1, green: 0.55, blue: 0.58, alpha: 1))
+        pill(ctx, x: 24, y: 196, w: 240, h: 72, color: UIColor(red: 0.55, green: 0.32, blue: 0.95, alpha: 1))
+        pill(ctx, x: 150, y: 288, w: 180, h: 48, color: UIColor(red: 0.15, green: 0.62, blue: 0.6, alpha: 1))
+        pill(ctx, x: 24, y: 356, w: 160, h: 44, color: UIColor(red: 0.85, green: 0.3, blue: 0.55, alpha: 1))
+    }
+
+    private static func drawArticle(_ ctx: CGContext, shift: CGFloat) {
+        UIColor(red: 0.15, green: 0.35 + shift, blue: 0.72, alpha: 1).setFill()
+        ctx.fill(CGRect(x: 0, y: 0, width: 360, height: 200))
+        UIColor(white: 1, alpha: 0.25).setFill()
+        ctx.fillEllipse(in: CGRect(x: 220, y: 24, width: 100, height: 100))
+        bar(ctx, x: 24, y: 230, w: 280, h: 18, color: UIColor(white: 1, alpha: 0.92))
+        bar(ctx, x: 24, y: 262, w: 200, h: 18, color: UIColor(white: 1, alpha: 0.75))
+        for row in 0..<5 {
+            bar(ctx, x: 24, y: CGFloat(310 + row * 26), w: row == 4 ? 180 : 310, h: 8, color: UIColor(white: 1, alpha: 0.35))
+        }
+    }
+
+    private static func bar(_ ctx: CGContext, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, color: UIColor) {
+        color.setFill()
+        ctx.fill(CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    private static func pill(_ ctx: CGContext, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, color: UIColor) {
+        color.setFill()
+        UIBezierPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: h / 2).fill()
     }
     #endif
 }

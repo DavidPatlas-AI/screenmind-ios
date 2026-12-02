@@ -10,7 +10,7 @@ import UIKit
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he"))
                 .tint(NativeTheme.accent)
-                .preferredColorScheme(UITestLaunch.colorScheme)
+                .preferredColorScheme(UITestLaunch.colorScheme ?? .dark)
                 .modifier(UITestLaunch.DynamicType())
                 .task { await library.start() }
                 .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await library.start() } } }
@@ -21,47 +21,55 @@ import UIKit
     }
 }
 enum NativeTheme {
-    static let accent = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.62, green: 0.86, blue: 0.80, alpha: 1)
-            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
-    })
-    /// Fill behind white labels. Dark mode keeps `accent` light for icons, and this deeper teal for buttons.
-    static let accentFill = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.16, green: 0.46, blue: 0.42, alpha: 1)
-            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
-    })
-    static let canvas = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.07, green: 0.075, blue: 0.073, alpha: 1)
-            : UIColor(red: 0.965, green: 0.957, blue: 0.937, alpha: 1)
-    })
-    static let surface = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.14, green: 0.145, blue: 0.142, alpha: 1)
-            : UIColor(white: 1, alpha: 1)
-    })
-    static let ink = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
-            : UIColor(red: 0.10, green: 0.11, blue: 0.105, alpha: 1)
-    })
-    static let secondary = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.74, green: 0.78, blue: 0.76, alpha: 1)
-            : UIColor(red: 0.33, green: 0.36, blue: 0.35, alpha: 1)
-    })
-    static let hairline = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(white: 1, alpha: 0.12)
-            : UIColor(red: 0.10, green: 0.11, blue: 0.105, alpha: 0.10)
-    })
-    static let mint = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.16, green: 0.22, blue: 0.20, alpha: 1)
-            : UIColor(red: 0.90, green: 0.95, blue: 0.93, alpha: 1)
-    })
+    /// Aurora Dark is the only appearance. Both trait branches stay on the same ink so a forced light screenshot cannot fall back to cream.
+    static let accent = Color(red: 0.769, green: 0.710, blue: 0.992) // #C4B5FD
+    static let accentFill = Color(red: 0.486, green: 0.227, blue: 0.929) // #7C3AED
+    static let canvas = Color(red: 0.024, green: 0.024, blue: 0.047) // #06060C
+    static let surface = Color.white.opacity(0.06)
+    static let ink = Color.white
+    static let secondary = Color(red: 0.78, green: 0.75, blue: 0.90)
+    static let hairline = Color.white.opacity(0.14)
+    static let mint = Color.white.opacity(0.08)
+    static let violet = Color(red: 0.545, green: 0.361, blue: 0.965)
+    static let pink = Color(red: 0.925, green: 0.282, blue: 0.600)
+    static let teal = Color(red: 0.369, green: 0.918, blue: 0.831)
+    static let cyan = Color(red: 0.404, green: 0.910, blue: 0.976)
+
+    static var brand: LinearGradient {
+        LinearGradient(colors: [violet, pink], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// Lavender, pink, cyan. Applied on the text's own width so a short title keeps all three stops.
+    static var title: LinearGradient {
+        LinearGradient(
+            colors: [
+                Color(red: 0.769, green: 0.710, blue: 0.992),
+                Color(red: 0.941, green: 0.671, blue: 0.988),
+                Color(red: 0.404, green: 0.910, blue: 0.976)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    static func category(_ label: String?) -> Color {
+        switch label {
+        case "מתכונים": return Color(red: 1.0, green: 0.62, blue: 0.35)
+        case "קבלות": return Color(red: 1.0, green: 0.827, blue: 0.420)
+        case "קניות": return pink
+        case "לימודים": return cyan
+        case "ציטוטים": return Color(red: 0.655, green: 0.545, blue: 0.980)
+        case "קישורים": return teal
+        case "מסמכים": return Color(red: 0.75, green: 0.78, blue: 0.95)
+        case "נסיעות": return Color(red: 0.45, green: 0.78, blue: 1.0)
+        case "עבודה": return Color(red: 0.62, green: 0.55, blue: 0.98)
+        case "דירות": return Color(red: 0.55, green: 0.85, blue: 0.72)
+        case "קוד": return teal
+        case "שיחות": return pink
+        case "כתבות": return cyan
+        default: return accent
+        }
+    }
 }
 struct CaptureSelection: Identifiable {
     let ids: Set<String>

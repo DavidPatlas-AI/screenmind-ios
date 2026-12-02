@@ -196,7 +196,7 @@ struct NativeCollectionsView: View {
         case .media: return ("play.rectangle", .purple)
         case .travel: return ("map", .cyan)
         case .food: return ("fork.knife", .pink)
-        case .documents: return ("doc.text", .brown)
+        case .documents: return ("doc.text", Color(red: 0.75, green: 0.78, blue: 0.95))
         case nil: return (name == "רעיונות פתוחים" ? "sparkles" : "folder.fill", NativeTheme.accent)
         }
     }
