@@ -41,6 +41,7 @@
     "ScreenMind/IdeasBrainView.swift",
     "ScreenMind/CaptureInsights.swift",
     "ScreenMind/UITestLaunch.swift",
+    "ScreenMind/AuditWidgetGallery.swift",
     "ScreenMind/MemoryUnderstanding.swift",
     "ScreenMind/GalleryViews.swift",
     "ScreenMind/DesignMotion.swift",

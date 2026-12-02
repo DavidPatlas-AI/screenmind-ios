@@ -28,8 +28,34 @@ subprocess.check_call(["sudo", "xcode-select", "-s", str(best)])
 PY
 
 xcodebuild -version | tee ci-results/xcode-version.txt
+
+# The design audit asks for an iPhone 12-size simulator. Create that device when
+# the installed runtime still has the iPhone 12 type and it is not already booted.
+if [ "${SCREENMIND_PHONE:-}" = "12" ]; then
+  python3 - <<'PY'
+import json, subprocess
+devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+for group in devices.get("devices", {}).values():
+    for device in group:
+        name = device.get("name", "")
+        if name == "iPhone 12" and device.get("isAvailable") is True:
+            raise SystemExit
+types = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devicetypes", "-j"]))
+phone = next((item.get("identifier") for item in types.get("devicetypes", []) if item.get("name") == "iPhone 12"), None)
+runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "runtimes", "available", "-j"]))
+runtime = None
+for item in runtimes.get("runtimes", []):
+    if item.get("isAvailable") and "iOS" in item.get("name", ""):
+        runtime = item.get("identifier")
+if phone and runtime:
+    subprocess.check_call(["xcrun", "simctl", "create", "iPhone 12", phone, runtime])
+PY
+fi
+
 xcrun simctl list devices available -j > ci-results/simulators.json
-SIMULATOR_ID="$(python3 scripts/select_simulator.py ci-results/simulators.json)"
+PHONE_MODE=""
+if [ "${SCREENMIND_PHONE:-}" = "12" ]; then PHONE_MODE="iphone12"; fi
+SIMULATOR_ID="$(python3 scripts/select_simulator.py ci-results/simulators.json $PHONE_MODE)"
 printf 'Selected simulator: %s\n' "$SIMULATOR_ID" | tee ci-results/simulator.txt
 python3 - <<PY
 import json
@@ -65,17 +91,30 @@ PY
 set +e
 # The same simulator is listed twice (arm64 and x86_64). Tesseract is arm64-only,
 # so the destination and ARCHS stay on arm64.
-xcodebuild -project ScreenMind.xcodeproj -scheme ScreenMind -configuration Debug \
-  -destination "platform=iOS Simulator,arch=arm64,id=$SIMULATOR_ID" \
-  -derivedDataPath build -resultBundlePath ci-results/ScreenMind.xcresult \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-  SWIFT_ENABLE_EXPLICIT_MODULES=NO test 2>&1 | tee ci-results/build-and-test.log
+ONLY=()
+if [ -n "${SCREENMIND_ONLY_TESTING:-}" ]; then
+  IFS=',' read -ra WANTED <<< "$SCREENMIND_ONLY_TESTING"
+  for name in "${WANTED[@]}"; do
+    ONLY+=(-only-testing:"$name")
+  done
+fi
+XCODE_ARGS=(
+  -project ScreenMind.xcodeproj -scheme ScreenMind -configuration Debug
+  -destination "platform=iOS Simulator,arch=arm64,id=$SIMULATOR_ID"
+  -derivedDataPath build -resultBundlePath ci-results/ScreenMind.xcresult
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=YES
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+  SWIFT_ENABLE_EXPLICIT_MODULES=NO
+)
+if [ "${#ONLY[@]}" -gt 0 ]; then
+  XCODE_ARGS+=("${ONLY[@]}")
+fi
+xcodebuild "${XCODE_ARGS[@]}" test 2>&1 | tee ci-results/build-and-test.log
 STATUS=${PIPESTATUS[0]}
 set -e
 # One extra pass of the motion test, only after the suite is green, so the clip
 # stays a short hero-and-constellation recording instead of the whole suite.
-if [ "$STATUS" -eq 0 ]; then
+if [ "$STATUS" -eq 0 ] && [ "${SCREENMIND_AUDIT:-}" != "1" ]; then
   xcrun simctl io "$SIMULATOR_ID" recordVideo --codec h264 --force ci-results/screenshots/design-motion.mp4 >/tmp/screenmind-record.log 2>&1 &
   REC=$!
   xcodebuild -project ScreenMind.xcodeproj -scheme ScreenMind -configuration Debug \

@@ -6,7 +6,7 @@ import UIKit
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
         WindowGroup {
-            NativeHome().environmentObject(library)
+            root
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "he"))
                 .tint(NativeTheme.accent)
@@ -18,6 +18,18 @@ import UIKit
                     Task { await library.captureForegroundScreenshot() }
                 }
         }
+    }
+
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if UITestLaunch.showsWidgetGallery {
+            AuditWidgetGallery()
+        } else {
+            NativeHome().environmentObject(library)
+        }
+        #else
+        NativeHome().environmentObject(library)
+        #endif
     }
 }
 enum NativeTheme {

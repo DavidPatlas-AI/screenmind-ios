@@ -312,4 +312,133 @@ final class ScreenMindUITests: XCTestCase {
         sleep(1)
         snap("36-today-glass-dark")
     }
+
+    func testAuditLight() {
+        walkPopulated(prefix: "light", dark: false)
+    }
+
+    func testAuditDark() {
+        walkPopulated(prefix: "dark", dark: true)
+    }
+
+    func testAuditEmpty() {
+        let app = launch(["-UITestReset"])
+        XCTAssertTrue(app.staticTexts["מתחילים בכמה צילומים."].waitForExistence(timeout: 8))
+        snap("empty-01-memory")
+        app.tabBars.buttons["האוספים"].tap()
+        XCTAssertTrue(app.staticTexts["האוספים יופיעו אחרי כמה צילומים."].waitForExistence(timeout: 5))
+        snap("empty-02-collections")
+        app.tabBars.buttons["המוח"].tap()
+        XCTAssertTrue(app.staticTexts["המוח מתמלא מצילומים."].waitForExistence(timeout: 5))
+        snap("empty-03-brain")
+        app.tabBars.buttons["היום שלי"].tap()
+        XCTAssertTrue(app.staticTexts["הכול רגוע בינתיים."].waitForExistence(timeout: 5))
+        snap("empty-04-today")
+    }
+
+    func testAuditWidgets() {
+        shootWidgets(prefix: "widget-light", dark: false)
+        shootWidgets(prefix: "widget-dark", dark: true)
+    }
+
+    private func walkPopulated(prefix: String, dark: Bool) {
+        var args = ["-UITestAudit", "-UITestSplash"]
+        if dark { args.append("-UITestDark") }
+        let app = launch(args)
+        let skip = app.buttons["דלג על הפתיח"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
+        sleep(1)
+        snap("\(prefix)-01-splash")
+        skip.tap()
+
+        let hero = app.buttons["קבלה משופרסל"]
+        XCTAssertTrue(hero.waitForExistence(timeout: 8))
+        sleep(1)
+        snap("\(prefix)-02-memory")
+        app.swipeUp()
+        sleep(1)
+        snap("\(prefix)-03-memory-scrolled")
+
+        let timeline = app.descendants(matching: .any).matching(identifier: "home.timeline").firstMatch
+        if !timeline.isHittable { app.swipeDown() }
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.tap()
+        let stack = app.descendants(matching: .any).matching(identifier: "timeline.stack").firstMatch
+        XCTAssertTrue(stack.waitForExistence(timeout: 6))
+        sleep(1)
+        snap("\(prefix)-04-timeline")
+        stack.swipeUp()
+        sleep(1)
+        snap("\(prefix)-05-timeline-scrolled")
+        goBack(app, labels: ["הזיכרון"])
+
+        XCTAssertTrue(hero.waitForExistence(timeout: 5))
+        hero.tap()
+        XCTAssertTrue(app.buttons["הצג טקסט"].waitForExistence(timeout: 5))
+        sleep(1)
+        snap("\(prefix)-06-detail")
+        app.buttons["הצג טקסט"].tap()
+        sleep(1)
+        snap("\(prefix)-07-detail-text")
+        goBack(app, labels: ["הזיכרון"])
+
+        app.tabBars.buttons["האוספים"].tap()
+        let recipes = app.buttons["מתכונים"]
+        XCTAssertTrue(recipes.waitForExistence(timeout: 6))
+        sleep(1)
+        snap("\(prefix)-08-collections")
+        recipes.tap()
+        let opened = app.descendants(matching: .any).matching(identifier: "topic.gallery").firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 6))
+        sleep(1)
+        snap("\(prefix)-09-collection")
+        goBack(app, labels: ["האוספים"])
+
+        app.tabBars.buttons["המוח"].tap()
+        let garden = app.descendants(matching: .any).matching(identifier: "brain.garden").firstMatch
+        XCTAssertTrue(garden.waitForExistence(timeout: 6))
+        sleep(2)
+        snap("\(prefix)-10-garden")
+        let example = app.descendants(matching: .any).matching(identifier: "ask.smartExample").firstMatch
+        for _ in 0..<5 where !(example.exists && example.isHittable) { app.swipeUp() }
+        XCTAssertTrue(example.waitForExistence(timeout: 5))
+        example.tap()
+        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "מצאתי")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 25))
+        sleep(1)
+        snap("\(prefix)-11-search")
+        app.swipeUp()
+        sleep(1)
+        snap("\(prefix)-12-search-scrolled")
+
+        app.tabBars.buttons["היום שלי"].tap()
+        XCTAssertTrue(app.staticTexts["אפשר לעשות"].waitForExistence(timeout: 6))
+        sleep(1)
+        snap("\(prefix)-13-today")
+    }
+
+    private func shootWidgets(prefix: String, dark: Bool) {
+        var args = ["-UITestWidgetGallery"]
+        if dark { args.append("-UITestDark") }
+        let app = launch(args)
+        let root = app.descendants(matching: .any).matching(identifier: "audit.widgets").firstMatch
+        XCTAssertTrue(root.waitForExistence(timeout: 8))
+        let cards = ["small", "medium", "large", "empty"]
+        for (index, card) in cards.enumerated() {
+            let mark = app.descendants(matching: .any).matching(identifier: "audit.widget.\(card)").firstMatch
+            for _ in 0..<4 where !(mark.exists && mark.isHittable) { app.swipeUp() }
+            XCTAssertTrue(mark.waitForExistence(timeout: 4))
+            sleep(1)
+            snap(String(format: "%@-%02d-%@", prefix, index + 1, card))
+        }
+        app.terminate()
+    }
+
+    private func goBack(_ app: XCUIApplication, labels: [String]) {
+        let predicate = NSPredicate(format: "label IN %@", labels)
+        let button = app.navigationBars.buttons.matching(predicate).firstMatch
+        if button.waitForExistence(timeout: 3) {
+            button.tap()
+        }
+    }
 }
