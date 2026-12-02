@@ -150,20 +150,15 @@ struct NativeHome: View {
     /// The bars sit on each screen inside the stack, so a push keeps them and the
     /// content can scroll clear. On the `TabView` they would cover the tab bar.
     private func tabPage<Content: View>(tag: Int, @ViewBuilder content: () -> Content) -> some View {
-        NavigationStack { content().screenMindBars() }
-            .background(NativeTheme.canvas)
-            .toolbarBackground(NativeTheme.canvas, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .overlay(alignment: .bottom) {
-                // The floating bar is translucent, so rows were readable through it.
-                // Canvas behind that band keeps the last row above the bar.
-                NativeTheme.canvas
-                    .frame(height: 88)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-            .modifier(TabSettle(active: tab == tag))
+        NavigationStack {
+            content()
+                .screenMindBars()
+                .padding(.bottom, 80)
+        }
+        .background(NativeTheme.canvas.ignoresSafeArea())
+        .toolbarBackground(NativeTheme.canvas, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .modifier(TabSettle(active: tab == tag))
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
