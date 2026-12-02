@@ -154,6 +154,10 @@ struct NativeHome: View {
             .background(NativeTheme.canvas)
             .toolbarBackground(NativeTheme.canvas, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // The floating tab bar draws over the last row. This keeps that row above it.
+                Color.clear.frame(height: 40).accessibilityHidden(true)
+            }
             .modifier(TabSettle(active: tab == tag))
     }
 

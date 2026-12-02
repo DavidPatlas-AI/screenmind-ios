@@ -11,6 +11,7 @@ struct CaptureDetail: View {
     @State private var original = false
     @State private var showText = false
     @State private var browsingID: String?
+    @State private var pageWidth: CGFloat = 390
     private var shownID: String { browsingID ?? id }
     private var capture: Capture? { library.capture(shownID) }
 
@@ -95,8 +96,15 @@ struct CaptureDetail: View {
                         .padding(20)
                         relatedRow(capture)
                     }
+                    .frame(width: max(pageWidth, 1), alignment: .leading)
                 }
                 .background(NativeTheme.canvas)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: DetailWidthKey.self, value: proxy.size.width)
+                    }
+                }
+                .onPreferenceChange(DetailWidthKey.self) { if $0 > 1 { pageWidth = $0 } }
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -213,6 +221,11 @@ struct CaptureDetail: View {
         default: return "המקור נשמר."
         }
     }
+}
+
+private struct DetailWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 390
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 struct OriginalPreview: View {

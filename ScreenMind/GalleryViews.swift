@@ -181,8 +181,10 @@ struct MemoryGallery: View {
                     .accessibilityLabel(item.name)
                 }
             }
-            .padding(.horizontal, 20)
+            .scrollTargetLayout()
         }
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -498,9 +500,7 @@ private struct AskRow: View {
             .padding(.vertical, 6)
         }
         .buttonStyle(DepthPressStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.title)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -532,9 +532,7 @@ private struct SmartResultRow: View {
                 }
             }
             .buttonStyle(DepthPressStyle())
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(card.title)
-            .accessibilityAddTraits(.isButton)
             if !hit.reasons.isEmpty {
                 DisclosureGroup("למה זה נמצא") {
                     VStack(alignment: .leading, spacing: 4) {
@@ -573,11 +571,16 @@ private struct SmartResultRow: View {
     }
 }
 
+private enum CollectionDestination: Hashable {
+    case topic(String)
+    case project(String)
+}
+
 struct CollectionsGalleryView: View {
     @EnvironmentObject private var library: NativeLibrary
     let open: (Capture) -> Void
     @Binding var focus: String?
-    @State private var route: String?
+    @State private var destination: CollectionDestination?
 
     private struct Topic: Identifiable {
         var name: String
@@ -613,8 +616,8 @@ struct CollectionsGalleryView: View {
                 }
                 if !projects.isEmpty {
                     ForEach(Array(projects.enumerated()), id: \.element.id) { index, cluster in
-                        NavigationLink {
-                            ProjectTimelineView(cluster: cluster, open: open)
+                        Button {
+                            destination = .project(cluster.id)
                         } label: {
                             collectionRow(name: cluster.title, items: cluster.sources)
                         }
@@ -625,13 +628,14 @@ struct CollectionsGalleryView: View {
                 }
                 if !topics.isEmpty {
                     ForEach(Array(topics.enumerated()), id: \.element.id) { index, topic in
-                        NavigationLink {
-                            TopicGallery(name: topic.name, items: topic.items, open: open)
+                        Button {
+                            destination = .topic(topic.name)
                         } label: {
                             collectionRow(name: topic.name, items: topic.items)
                         }
                         .buttonStyle(DepthPressStyle())
                         .riseIn(index: index)
+                        .accessibilityIdentifier("collection.\(topic.name)")
                         .accessibilityLabel(topic.name)
                     }
                 }
@@ -641,22 +645,30 @@ struct CollectionsGalleryView: View {
             .padding(.bottom, 96)
         }
         .background(NativeTheme.canvas)
-        .background {
-            NavigationLink(isActive: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
-                TopicGallery(name: route ?? "", items: topics.first { $0.name == route }?.items ?? [], open: open)
-            } label: {
-                EmptyView()
-            }
-            .accessibilityHidden(true)
+        .navigationDestination(item: $destination) { dest in
+            collectionDestination(dest)
         }
         .onAppear { promote() }
         .onChange(of: focus) { _, _ in promote() }
     }
 
+    @ViewBuilder private func collectionDestination(_ dest: CollectionDestination) -> some View {
+        switch dest {
+        case .topic(let name):
+            TopicGallery(name: name, items: topics.first { $0.name == name }?.items ?? [], open: open)
+        case .project(let id):
+            if let cluster = ProjectCluster.build(from: library.active).first(where: { $0.id == id }) {
+                ProjectTimelineView(cluster: cluster, open: open)
+            } else {
+                ContentUnavailableView("האוסף אינו זמין.", systemImage: "folder")
+            }
+        }
+    }
+
     private func promote() {
         guard let name = focus else { return }
         DispatchQueue.main.async {
-            route = name
+            destination = .topic(name)
             focus = nil
         }
     }
@@ -708,6 +720,7 @@ private struct TopicGallery: View {
             .padding(.horizontal, 20)
             .padding(.top, 8)
             .padding(.bottom, 28)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(NativeTheme.canvas)
         .navigationTitle(name)

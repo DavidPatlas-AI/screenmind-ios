@@ -26,6 +26,21 @@ final class ScreenMindUITests: XCTestCase {
         try? shot.pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
+    /// Short drags, so a control near the tab bar is not flung off the top of the screen.
+    private func bringIntoReach(_ element: XCUIElement, in app: XCUIApplication) {
+        let top: CGFloat = 160
+        let bottom = app.frame.height - 200
+        for _ in 0..<8 {
+            guard element.exists else { break }
+            let y = element.frame.midY
+            if element.isHittable, y > top, y < bottom { return }
+            let dy: CGFloat = y < top ? 0.16 : -0.16
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 + dy))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+    }
+
     func testFirstRunTourExplainsFourTabsAndStaysDismissed() {
         let app = launch(["-UITestReset", "-UITestTour"])
         XCTAssertTrue(app.staticTexts["הזיכרון והאוספים"].waitForExistence(timeout: 8))
@@ -60,7 +75,7 @@ final class ScreenMindUITests: XCTestCase {
             app.buttons["סגור"].tap()
         }
         app.tabBars.buttons["האוספים"].tap()
-        let home = app.buttons["הבית"]
+        let home = app.buttons["collection.הבית"]
         XCTAssertTrue(home.waitForExistence(timeout: 6))
         snap("26-brain-constellation")
         home.tap()
@@ -119,7 +134,7 @@ final class ScreenMindUITests: XCTestCase {
         let app = launch(["-UITestSeed"])
         app.tabBars.buttons["האוספים"].tap()
         XCTAssertTrue(app.staticTexts["האוספים"].waitForExistence(timeout: 8))
-        let home = app.buttons["הבית"]
+        let home = app.buttons["collection.הבית"]
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         home.tap()
         XCTAssertTrue(app.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 8))
@@ -232,12 +247,7 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(savedHeading.waitForExistence(timeout: 3))
         let selectJunk = app.buttons["בחר את כל מה שבלי טקסט מועיל"]
         XCTAssertTrue(selectJunk.waitForExistence(timeout: 5))
-        let height = app.frame.height
-        for _ in 0..<6 {
-            let y = selectJunk.frame.midY
-            if selectJunk.isHittable && y > 180 && y < height - 220 { break }
-            if y < 180 { app.swipeDown() } else { app.swipeUp() }
-        }
+        bringIntoReach(selectJunk, in: app)
         selectJunk.tap()
         XCTAssertTrue(app.buttons["נקה את מה שבלי טקסט"].waitForExistence(timeout: 5))
         let chosen = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT (label CONTAINS %@)", "נבחר", "לא נבחר")).firstMatch
