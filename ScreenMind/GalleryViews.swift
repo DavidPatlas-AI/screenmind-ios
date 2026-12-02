@@ -174,7 +174,7 @@ struct MemoryGallery: View {
             HStack(spacing: 8) {
                 chip("הכל", selected: filter == nil) { filter = nil; keyword = nil }
                 ForEach(chips) { item in
-                    chip(item.count > 1 ? "\(item.count) \(item.name)" : item.name, selected: filter == item.name) {
+                    chip(item.name, selected: filter == item.name) {
                         filter = item.name
                         keyword = nil
                     }
@@ -695,8 +695,10 @@ struct CollectionsGalleryView: View {
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
-            Rectangle().fill(NativeTheme.hairline).frame(height: 0.5)
+            Rectangle().fill(NativeTheme.hairline).frame(height: 0.5).allowsHitTesting(false)
         }
     }
 }
