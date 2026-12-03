@@ -113,7 +113,7 @@ struct MemoryDiscoveryView: View {
                                         }
                                     }
                                     Spacer()
-                                    Image(systemName: "chevron.backward").font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary)
                                 }
                             }.buttonStyle(.plain)
                         }

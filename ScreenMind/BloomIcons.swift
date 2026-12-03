@@ -38,14 +38,53 @@ enum BloomIcon {
     }
 }
 
+/// SF Symbols for tabs, categories, and actions. Selection is color, not a second render.
+enum CalmSymbol {
+    static func tab(_ index: Int) -> String {
+        ["rectangle.stack", "square.grid.2x2", "text.magnifyingglass", "sun.max"][index]
+    }
+
+    static func category(_ label: String) -> String {
+        switch label {
+        case "מתכונים": return "fork.knife"
+        case "קבלות": return "receipt"
+        case "קניות": return "bag"
+        case "לימודים": return "book"
+        case "ציטוטים": return "quote.opening"
+        case "קישורים": return "link"
+        case "מסמכים": return "doc"
+        case "נסיעות": return "airplane"
+        case "עבודה": return "briefcase"
+        case "דירות": return "house"
+        case "קוד": return "chevron.left.forwardslash.chevron.right"
+        case "שיחות": return "bubble.left"
+        case "כתבות": return "newspaper"
+        default: return "tag"
+        }
+    }
+
+    static func action(_ name: String) -> String {
+        switch name {
+        case "IconSearch": return "magnifyingglass"
+        case "IconAdd": return "plus"
+        case "IconSettings": return "line.3.horizontal"
+        case "IconScan": return "viewfinder"
+        case "IconSend": return "arrow.up"
+        case "IconFavorite": return "heart"
+        case "IconShare": return "square.and.arrow.up"
+        case "IconBell": return "bell"
+        default: return "circle"
+        }
+    }
+}
+
 struct BloomGlyph: View {
     var name: String
     var side: CGFloat = 22
 
     var body: some View {
-        BloomIcon.image(name)
-            .resizable()
-            .scaledToFit()
+        Image(systemName: CalmSymbol.action(name))
+            .font(.system(size: side * 0.72, weight: .semibold))
             .frame(width: side, height: side)
             .accessibilityHidden(true)
     }
@@ -56,9 +95,10 @@ struct BloomCategoryMark: View {
     var side: CGFloat = 16
 
     var body: some View {
-        if let name = BloomIcon.asset(forCategory: label) {
-            BloomGlyph(name: name, side: side)
-        }
+        Image(systemName: CalmSymbol.category(label))
+            .font(.system(size: side * 0.8, weight: .semibold))
+            .frame(width: side, height: side)
+            .accessibilityHidden(true)
     }
 }
 
@@ -67,10 +107,9 @@ struct BloomTabIcon: View {
     var selected: Bool
 
     var body: some View {
-        let base = ["TabMemory", "TabCollections", "TabBrain", "TabToday"][tab]
-        BloomIcon.image(selected ? base + "On" : base)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 26, height: 26)
+        Image(systemName: CalmSymbol.tab(tab))
+            .font(.system(size: 20, weight: selected ? .semibold : .regular))
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(selected ? NativeTheme.accent : NativeTheme.secondary)
     }
 }

@@ -53,7 +53,7 @@ struct AlbumCleanupView: View {
                         .disabled(selected.isEmpty || selected.count > 20 || library.busy)
                     Text("בחר עד 20 צילומים. אין מחיקה מהמסך הזה.")
                         .font(.caption).foregroundStyle(.secondary)
-                }.padding(12).background(.ultraThinMaterial)
+                }.padding(12).background(NativeTheme.canvas)
             }
             .sheet(item: $verifiedSelection, onDismiss: {
                 selected = []

@@ -38,6 +38,7 @@ on:
       - cursor/phase1-memory-gallery-0c8d
       - cursor/rembloom-3d-mark-0c8d
       - feature/innovation-wave
+      - redesign/calm-rembloom
 permissions:
   contents: read
 concurrency:
@@ -46,7 +47,7 @@ concurrency:
 jobs:
   personal:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,6 +59,8 @@ jobs:
       - name: Generate standalone personal edition
         run: SCREENMIND_PERSONAL=1 node scripts/generate-project.mjs
       - name: Test personal edition on simulator
+        env:
+          SCREENMIND_PHONE: "12"
         run: bash scripts/ci-simulator.sh
       - name: Build device IPA for local signing
         run: bash scripts/build-personal-ipa.sh

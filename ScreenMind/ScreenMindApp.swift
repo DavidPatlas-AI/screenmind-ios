@@ -23,26 +23,44 @@ import UIKit
 enum NativeTheme {
     static let accent = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.49, green: 0.78, blue: 0.72, alpha: 1)
-            : UIColor(red: 0.11, green: 0.40, blue: 0.36, alpha: 1)
+            ? UIColor(red: 0.62, green: 0.86, blue: 0.80, alpha: 1)
+            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
+    })
+    /// Fill behind white labels. Dark mode keeps `accent` light for icons, and this deeper teal for buttons.
+    static let accentFill = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.16, green: 0.46, blue: 0.42, alpha: 1)
+            : UIColor(red: 0.07, green: 0.36, blue: 0.33, alpha: 1)
     })
     static let canvas = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.10, green: 0.11, blue: 0.10, alpha: 1)
-            : UIColor(red: 0.925, green: 0.906, blue: 0.863, alpha: 1)
+            ? UIColor(red: 0.07, green: 0.075, blue: 0.073, alpha: 1)
+            : UIColor(red: 0.965, green: 0.957, blue: 0.937, alpha: 1)
     })
     static let surface = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.17, green: 0.18, blue: 0.17, alpha: 1)
+            ? UIColor(red: 0.14, green: 0.145, blue: 0.142, alpha: 1)
             : UIColor(white: 1, alpha: 1)
     })
     static let ink = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark ? .white : UIColor(red: 0.11, green: 0.14, blue: 0.13, alpha: 1)
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
+            : UIColor(red: 0.10, green: 0.11, blue: 0.105, alpha: 1)
+    })
+    static let secondary = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.74, green: 0.78, blue: 0.76, alpha: 1)
+            : UIColor(red: 0.33, green: 0.36, blue: 0.35, alpha: 1)
+    })
+    static let hairline = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 1, alpha: 0.12)
+            : UIColor(red: 0.10, green: 0.11, blue: 0.105, alpha: 0.10)
     })
     static let mint = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.16, green: 0.24, blue: 0.22, alpha: 1)
-            : UIColor(red: 0.86, green: 0.93, blue: 0.90, alpha: 1)
+            ? UIColor(red: 0.16, green: 0.22, blue: 0.20, alpha: 1)
+            : UIColor(red: 0.90, green: 0.95, blue: 0.93, alpha: 1)
     })
 }
 struct CaptureSelection: Identifiable {
