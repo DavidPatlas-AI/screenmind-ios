@@ -20,6 +20,41 @@ import UIKit
         }
     }
 }
+enum GlassTabBar {
+    static func install() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.shadowColor = .clear
+        appearance.backgroundImage = capsule()
+        let item = UITabBarItemAppearance()
+        let idle = UIColor.white.withAlphaComponent(0.72)
+        let lime = UIColor(red: 0.839, green: 1, blue: 0.239, alpha: 1)
+        let font = UIFont.systemFont(ofSize: 10, weight: .semibold)
+        item.normal.titleTextAttributes = [.foregroundColor: idle, .font: font]
+        item.selected.titleTextAttributes = [.foregroundColor: lime, .font: UIFont.systemFont(ofSize: 10, weight: .bold)]
+        appearance.stackedLayoutAppearance = item
+        appearance.inlineLayoutAppearance = item
+        appearance.compactInlineLayoutAppearance = item
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+
+    private static func capsule() -> UIImage {
+        let canvas = CGSize(width: 390, height: 72)
+        let renderer = UIGraphicsImageRenderer(size: canvas)
+        let image = renderer.image { _ in
+            let rect = CGRect(x: 12, y: 4, width: canvas.width - 24, height: canvas.height - 10)
+            let path = UIBezierPath(roundedRect: rect, cornerRadius: rect.height / 2)
+            UIColor(red: 0.06, green: 0.08, blue: 0.16, alpha: 0.82).setFill()
+            path.fill()
+            UIColor.white.withAlphaComponent(0.16).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+        return image.resizableImage(withCapInsets: UIEdgeInsets(top: 30, left: 36, bottom: 30, right: 36), resizingMode: .stretch)
+    }
+}
+
 enum NativeTheme {
     /// Aurora Dark is the only appearance. Both trait branches stay on the same ink so a forced light screenshot cannot fall back to cream.
     static let accent = Color(red: 0.769, green: 0.710, blue: 0.992) // #C4B5FD

@@ -20,6 +20,7 @@ struct NeuralLink: Identifiable, Hashable {
     var id: String
     var from: String
     var to: String
+    var reason: String
 }
 
 struct NeuralModel: Equatable {
@@ -77,6 +78,9 @@ enum NeuralGraph {
                 let title = short(card.title)
                 add("product:\(title)", title: title, kind: .product, icon: "V3IconHeadphones", tint: (1, 0.37, 0.78), capture: capture.id)
             }
+            if let product = productMention(in: capture.text + "\n" + capture.title) {
+                add("product:\(product)", title: product, kind: .product, icon: "V3IconHeadphones", tint: (1, 0.37, 0.78), capture: capture.id)
+            }
             if !card.understanding.openActions.isEmpty {
                 add("today", title: "היום", kind: .today, icon: "V3IconToday", tint: (0.84, 1, 0.24), capture: capture.id)
             }
@@ -86,21 +90,47 @@ enum NeuralGraph {
             if lhs.count != rhs.count { return lhs.count > rhs.count }
             return lhs.title < rhs.title
         }
-        let kept = Array(ranked.prefix(14))
-        let ids = Set(kept.map(\.id))
+        let kept = Array(ranked.prefix(12))
+        let titles = Dictionary(uniqueKeysWithValues: active.map { ($0.id, $0.title) })
         var links: [NeuralLink] = []
         var seen = Set<String>()
         for node in kept {
             for other in kept where other.id > node.id {
                 let shared = Set(node.captureIDs).intersection(other.captureIDs)
-                guard !shared.isEmpty, ids.contains(node.id), ids.contains(other.id) else { continue }
+                guard !shared.isEmpty else { continue }
                 let key = node.id + "|" + other.id
-                if seen.insert(key).inserted {
-                    links.append(NeuralLink(id: key, from: node.id, to: other.id))
-                }
+                guard seen.insert(key).inserted else { continue }
+                links.append(NeuralLink(id: key, from: node.id, to: other.id, reason: reason(node, other, shared: shared, titles: titles)))
             }
         }
-        return NeuralModel(nodes: kept, links: Array(links.prefix(22)))
+        return NeuralModel(nodes: kept, links: Array(links.prefix(18)))
+    }
+
+    private static func reason(_ node: NeuralNode, _ other: NeuralNode, shared: Set<String>, titles: [String: String]) -> String {
+        if node.kind == .product { return "שניהם מזכירים \(node.title)" }
+        if other.kind == .product { return "שניהם מזכירים \(other.title)" }
+        if node.kind == .price || other.kind == .price {
+            let price = node.kind == .price ? node.title : other.title
+            return "אותו מחיר \(price)"
+        }
+        if node.kind == .date || other.kind == .date {
+            let day = node.kind == .date ? node.title : other.title
+            return "אותו יום \(day)"
+        }
+        if let title = shared.compactMap({ titles[$0] }).first {
+            return "מחוברים דרך \(title)"
+        }
+        return "חולקים צילום"
+    }
+
+    /// A product written in the screenshot, such as Sony WH-1000XM5. Classification stays in the extractor.
+    private static func productMention(in text: String) -> String? {
+        let pattern = #"[A-Z][A-Za-z0-9]{2,}(?:[ \-][A-Z0-9][A-Za-z0-9\-]{2,}){0,3}"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        guard let match = regex.firstMatch(in: text, range: range), let swift = Range(match.range, in: text) else { return nil }
+        let found = String(text[swift])
+        return found.count >= 6 ? found : nil
     }
 
     static func insights(from captures: [Capture], model: NeuralModel) -> [BrainInsightCard] {
@@ -248,11 +278,14 @@ enum V3Icon {
 struct NeuralMap: View {
     var model: NeuralModel
     var focusID: String?
+    var query: String = ""
     var onFocus: (NeuralNode) -> Void
-    @State private var yaw: Double = 0.4
-    @State private var pitch: Double = 0.25
+    var onReset: () -> Void = {}
+    @State private var yaw: Double = 0.15
+    @State private var pitch: Double = 0.2
     @State private var zoom: CGFloat = 1
     @State private var drag: CGSize = .zero
+    @State private var grown: CGFloat = MotionGate.quiet ? 1 : 0
 
     var body: some View {
         let quiet = MotionGate.quiet
@@ -279,9 +312,17 @@ struct NeuralMap: View {
                     .simultaneousGesture(SpatialTapGesture().onEnded { value in
                         let placed = layout(size: proxy.size, yaw: yaw, pitch: pitch, phase: 0, quiet: false)
                         if let hit = placed.min(by: { hypot($0.point.x - value.location.x, $0.point.y - value.location.y) < hypot($1.point.x - value.location.x, $1.point.y - value.location.y) }),
-                           hypot(hit.point.x - value.location.x, hit.point.y - value.location.y) < 48 {
+                           hypot(hit.point.x - value.location.x, hit.point.y - value.location.y) < 52 {
                             onFocus(hit.node)
                         }
+                    })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+                            yaw = 0.15
+                            pitch = 0.2
+                            zoom = 1
+                        }
+                        onReset()
                     })
                 }
             }
@@ -290,6 +331,10 @@ struct NeuralMap: View {
                     .font(.body)
                     .foregroundStyle(NativeTheme.secondary)
             }
+        }
+        .onAppear {
+            guard !quiet, grown < 1 else { grown = 1; return }
+            withAnimation(.easeOut(duration: 1.35)) { grown = 1 }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.nodes.isEmpty ? "המוח מתמלא מצילומים." : model.nodes.map(\.title).joined(separator: ", "))
@@ -300,19 +345,23 @@ struct NeuralMap: View {
         let pitchNow = pitch + Double(drag.height) / 180
         let placed = layout(size: size, yaw: yawNow, pitch: pitchNow, phase: phase, quiet: quiet)
         let byID = Dictionary(uniqueKeysWithValues: placed.map { ($0.node.id, $0) })
+        let searching = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return ZStack {
             Canvas { context, _ in
-                for link in model.links {
+                for (index, link) in model.links.enumerated() {
                     guard let a = byID[link.from], let b = byID[link.to] else { continue }
+                    let reveal = min(1, max(0, Double(grown) * 1.35 - Double(index) * 0.05))
+                    guard reveal > 0.02 else { continue }
+                    let mid = CGPoint(x: (a.point.x + b.point.x) / 2, y: min(a.point.y, b.point.y) - 18)
+                    let end = quad(a.point, mid, b.point, t: reveal)
                     var path = Path()
                     path.move(to: a.point)
-                    let mid = CGPoint(x: (a.point.x + b.point.x) / 2, y: (a.point.y + b.point.y) / 2 - 26)
-                    path.addQuadCurve(to: b.point, control: mid)
-                    let hot = focused(link.from) && focused(link.to)
-                    context.stroke(path, with: .color((hot ? a.node.tint : Color.white).opacity(hot ? 0.85 : 0.14)), lineWidth: hot ? 1.8 : 1)
-                    if !quiet, hot {
-                        let t = (phase * 0.35).truncatingRemainder(dividingBy: 1)
-                        let pulse = quad(a.point, mid, b.point, t: t)
+                    path.addQuadCurve(to: end, control: quad(a.point, mid, b.point, t: reveal * 0.5))
+                    let hot = edgeHot(link)
+                    context.stroke(path, with: .color((hot ? a.node.tint : Color.white).opacity(hot ? 0.9 : 0.16)), lineWidth: hot ? 2 : 1)
+                    if !quiet, hot, grown > 0.85 {
+                        let t = (phase * 0.32 + Double(index) * 0.17).truncatingRemainder(dividingBy: 1)
+                        let pulse = quad(a.point, mid, b.point, t: t * reveal)
                         let rect = CGRect(x: pulse.x - 3.5, y: pulse.y - 3.5, width: 7, height: 7)
                         context.fill(Path(ellipseIn: rect), with: .color(NativeTheme.lime))
                     }
@@ -320,29 +369,54 @@ struct NeuralMap: View {
             }
             .allowsHitTesting(false)
             ForEach(placed.sorted { $0.depth < $1.depth }, id: \.node.id) { item in
-                let hot = focusID == nil || focused(item.node.id)
-                let side = (item.node.kind == .topic ? 58 : 44) * item.scale * (0.75 + 0.25 * CGFloat(min(item.node.count, 6)) / 6)
-                ZStack {
-                    Circle().fill(item.node.tint.opacity(hot ? 0.38 : 0.08)).frame(width: side + 16, height: side + 16).blur(radius: hot ? 8 : 2)
-                    RoundedRectangle(cornerRadius: side * 0.28, style: .continuous)
-                        .fill(Color.white.opacity(hot ? 0.12 : 0.04))
-                        .overlay(RoundedRectangle(cornerRadius: side * 0.28, style: .continuous).strokeBorder(item.node.tint.opacity(hot ? 0.7 : 0.15), lineWidth: 1))
-                    Image(item.node.icon).resizable().scaledToFit().padding(side * 0.16)
-                    Text("\(item.node.count)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(NativeTheme.lime)
-                        .padding(.horizontal, 5)
-                        .background(Capsule().fill(Color.black.opacity(0.45)))
-                        .offset(y: side * 0.42)
+                let hot = nodeHot(item.node)
+                let side = (item.node.kind == .topic ? 52 : 40) * item.scale
+                VStack(spacing: 2) {
+                    ZStack {
+                        Circle().fill(item.node.tint.opacity(hot ? 0.45 : 0.1)).frame(width: side + 10, height: side + 10)
+                        Image(item.node.icon).resizable().scaledToFit().frame(width: side * 0.72, height: side * 0.72)
+                    }
+                    .frame(width: side, height: side)
+                    Text(item.node.title)
+                        .font(.system(size: 10, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 78)
+                        .foregroundStyle(.white)
+                        .opacity(labelShown(item.node, hot: hot) ? 1 : 0)
                 }
-                .frame(width: side, height: side)
                 .position(item.point)
-                .opacity(hot ? 1 : 0.28)
+                .opacity(hot ? 1 : (searching ? 0.18 : 0.38))
                 .allowsHitTesting(false)
             }
         }
         .frame(width: size.width, height: size.height)
-        .drawingGroup(opaque: false)
+    }
+
+    private func labelShown(_ node: NeuralNode, hot: Bool) -> Bool {
+        guard hot else { return false }
+        if node.kind == .topic || node.kind == .product || node.kind == .today { return zoom >= 0.85 }
+        return focusID == node.id || zoom > 1.2
+    }
+
+    private func nodeHot(_ node: NeuralNode) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !needle.isEmpty {
+            return node.title.localizedStandardContains(needle)
+        }
+        guard let focusID else { return true }
+        if node.id == focusID { return true }
+        return model.links.contains { ($0.from == focusID && $0.to == node.id) || ($0.to == focusID && $0.from == node.id) }
+    }
+
+    private func edgeHot(_ link: NeuralLink) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !needle.isEmpty {
+            guard let a = model.nodes.first(where: { $0.id == link.from }),
+                  let b = model.nodes.first(where: { $0.id == link.to }) else { return false }
+            return nodeHot(a) && nodeHot(b)
+        }
+        return focused(link.from) && focused(link.to)
     }
 
     private func focused(_ id: String) -> Bool {
@@ -361,16 +435,17 @@ struct NeuralMap: View {
     private func layout(size: CGSize, yaw: Double, pitch: Double, phase: TimeInterval, quiet: Bool) -> [Placed] {
         let count = max(model.nodes.count, 1)
         let focus = model.nodes.first { $0.id == focusID }
-        return model.nodes.enumerated().map { index, node in
-            let angle = Double(index) * 2.399963
-            let radius = 0.72 + 0.28 * (1 - Double(min(node.count, 8)) / 8)
-            var x = cos(angle) * radius
-            var y = sin(angle) * radius * 0.78
-            var z = sin(angle * 1.7) * 0.85
+        let raw = model.nodes.enumerated().map { index, node in
+            let lobe: Double = index.isMultiple(of: 2) ? -1 : 1
+            let along = Double(index / 2) / Double(max(1, (count + 1) / 2))
+            let cortex = -1.05 + along * 2.15
+            var x = lobe * (0.42 + 0.22 * sin(cortex))
+            var y = cos(cortex) * 0.62
+            var z = sin(cortex * 1.4 + lobe) * 0.45
             if let focus, node.id != focus.id, !focused(node.id) {
-                x *= 1.25; y *= 1.25; z *= 1.15
+                x *= 1.2; y *= 1.15; z *= 1.1
             } else if focus != nil, node.id != focusID {
-                x *= 0.72; y *= 0.72
+                x *= 0.78; y *= 0.78
             }
             let drift = quiet ? 0 : sin(phase * 0.35 + Double(index)) * 0.04
             let cy = cos(yaw); let sy = sin(yaw)
@@ -389,6 +464,34 @@ struct NeuralMap: View {
             let scale = max(0.72, min(1.25, perspective * CGFloat(zoom)))
             return Placed(node: node, point: point, depth: z2, scale: scale)
         }
+        return separate(raw, in: size)
+    }
+
+    /// Push icons apart so the captions do not sit on top of each other.
+    private func separate(_ items: [Placed], in size: CGSize) -> [Placed] {
+        var points = items.map(\.point)
+        let minDist: CGFloat = 76
+        let pad: CGFloat = 36
+        for _ in 0..<8 {
+            for i in points.indices {
+                for j in points.indices where j > i {
+                    let dx = points[j].x - points[i].x
+                    let dy = points[j].y - points[i].y
+                    let dist = max(1, hypot(dx, dy))
+                    guard dist < minDist else { continue }
+                    let push = (minDist - dist) / 2
+                    points[i].x -= dx / dist * push
+                    points[i].y -= dy / dist * push
+                    points[j].x += dx / dist * push
+                    points[j].y += dy / dist * push
+                }
+                points[i].x = min(size.width - pad, max(pad, points[i].x))
+                points[i].y = min(size.height - pad, max(pad, points[i].y))
+            }
+        }
+        return zip(items, points).map { item, point in
+            Placed(node: item.node, point: point, depth: item.depth, scale: item.scale)
+        }
     }
 
     private func quad(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, t: Double) -> CGPoint {
@@ -403,6 +506,7 @@ struct NeuralMap: View {
 
 struct NeuralFocusSheet: View {
     var node: NeuralNode
+    var links: [NeuralLink] = []
     var onOpen: (Capture) -> Void
     @EnvironmentObject private var library: NativeLibrary
     @Environment(\.dismiss) private var dismiss
@@ -416,6 +520,17 @@ struct NeuralFocusSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(node.title).font(.title3.weight(.heavy)).foregroundStyle(.white)
                             Text("\(node.count) צילומים קשורים").font(.subheadline).foregroundStyle(NativeTheme.secondary)
+                        }
+                    }
+                    let reasons = links.filter { $0.from == node.id || $0.to == node.id }
+                    if !reasons.isEmpty {
+                        Text("למה זה מחובר")
+                            .font(.caption.weight(.heavy))
+                            .foregroundStyle(NativeTheme.lime)
+                        ForEach(reasons) { link in
+                            Text(link.reason)
+                                .font(.subheadline)
+                                .foregroundStyle(.white)
                         }
                     }
                     ForEach(node.captureIDs, id: \.self) { id in

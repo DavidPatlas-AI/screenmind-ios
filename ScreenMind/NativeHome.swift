@@ -41,9 +41,8 @@ struct NativeHome: View {
                 TodayMemoryView(open: { selected = $0 }).toolbar { toolbar }
             }.tabItem { Label("היום שלי", image: tab == 3 ? "V3TabTodayOn" : "V3TabToday") }.tag(3)
         }
-        .tint(NativeTheme.accent)
-        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
+        .tint(NativeTheme.lime)
+        .onAppear { GlassTabBar.install() }
         .sensoryFeedback(.selection, trigger: tab)
         .overlay { FirstRunTour() }
         .overlay { BloomSplash() }

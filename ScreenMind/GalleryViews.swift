@@ -69,7 +69,7 @@ struct MemoryGallery: View {
                 }
             }
             .padding(.top, 8)
-            .padding(.bottom, 96)
+            .padding(.bottom, 124)
             .frame(width: max(pageWidth, 1), alignment: .leading)
             .clipped()
         }
@@ -229,6 +229,7 @@ struct MemoryGallery: View {
         return HStack(alignment: .top, spacing: 10) {
             column(columns.0, start: 0)
             column(columns.1, start: 1)
+                .padding(.top, 18)
         }
         .padding(.horizontal, 16)
     }
@@ -468,6 +469,7 @@ struct AskMemoryView: View {
     @State private var consumedNonce = 0
     @State private var showMap = true
     @State private var focus: NeuralNode?
+    @State private var hiddenInsights: Set<String> = []
 
     private struct AskTurn: Identifiable {
         let id = UUID()
@@ -479,7 +481,7 @@ struct AskMemoryView: View {
 
     var body: some View {
         let model = NeuralGraph.build(from: library.captures)
-        let cards = NeuralGraph.insights(from: library.captures, model: model)
+        let cards = NeuralGraph.insights(from: library.captures, model: model).filter { !hiddenInsights.contains($0.id) }
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 12) {
@@ -521,10 +523,10 @@ struct AskMemoryView: View {
                         .frame(height: 44)
                     }
                     if showMap {
-                        NeuralMap(model: model, focusID: focus?.id) { node in
+                        NeuralMap(model: model, focusID: focus?.id, query: question, onFocus: { node in
                             focus = node
-                        }
-                        .frame(height: 320)
+                        }, onReset: { focus = nil })
+                        .frame(height: 300)
                     }
                 }
                 if library.active.isEmpty {
@@ -616,7 +618,7 @@ struct AskMemoryView: View {
             }
         }
         .sheet(item: $focus) { node in
-            NeuralFocusSheet(node: node) { capture in
+            NeuralFocusSheet(node: node, links: NeuralGraph.build(from: library.captures).links) { capture in
                 focus = nil
                 open(capture)
             }
@@ -670,12 +672,14 @@ struct AskMemoryView: View {
                     }
                     HStack(spacing: 8) {
                         if let primary = card.primary {
-                            Button(primary) { focusNode(card.nodeID) }
-                                .buttonStyle(.borderedProminent)
-                                .tint(card.tint)
+                            Button(primary) {
+                                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(card.nodeID) }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(card.tint)
                         }
                         if let secondary = card.secondary {
-                            Button(secondary) { focusNode(card.nodeID) }
+                            Button(secondary) { hiddenInsights.insert(card.id) }
                                 .buttonStyle(.bordered)
                                 .tint(NativeTheme.secondary)
                         }
@@ -927,21 +931,29 @@ struct CollectionsGalleryView: View {
                     Button {
                         destination = .topic(feature.name)
                     } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("נוצר אוטומטית")
-                                .font(.caption.weight(.heavy))
-                                .foregroundStyle(NativeTheme.lime)
-                            Text(feature.name)
-                                .font(.title3.weight(.heavy))
-                                .foregroundStyle(.white)
-                            Text("\(feature.items.count) צילומים")
-                                .font(.caption)
-                                .foregroundStyle(NativeTheme.secondary)
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("נוצר אוטומטית")
+                                    .font(.caption.weight(.heavy))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                Text(feature.name)
+                                    .font(.title3.weight(.heavy))
+                                    .foregroundStyle(.white)
+                                Text("\(feature.items.count) צילומים")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.8))
+                            }
+                            Spacer(minLength: 8)
+                            Image(V3Icon.topic(feature.name))
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 72, height: 72)
+                                .accessibilityHidden(true)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                         .background(
-                            LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.36), Color(red: 0.05, green: 0.08, blue: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            LinearGradient(colors: [Color(red: 1, green: 0.36, blue: 0.55), Color(red: 1, green: 0.55, blue: 0.25)], startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
                         )
                     }
@@ -954,22 +966,25 @@ struct CollectionsGalleryView: View {
                                 destination = .topic(topic.name)
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Image(V3Icon.topic(topic.name))
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 48, height: 48)
                                     Text(topic.name)
                                         .font(.body.weight(.heavy))
                                         .foregroundStyle(.white)
                                         .lineLimit(1)
                                     Text("\(topic.items.count)")
-                                        .font(.caption.weight(.bold))
+                                        .font(.title2.weight(.heavy))
                                         .foregroundStyle(V3Icon.color(topic.name))
+                                    HStack {
+                                        Spacer(minLength: 0)
+                                        Image(V3Icon.topic(topic.name))
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(width: 64, height: 64)
+                                    }
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
                                 .padding(12)
-                                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(V3Icon.color(topic.name).opacity(0.35), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                             .riseIn(index: index)
@@ -982,7 +997,7 @@ struct CollectionsGalleryView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 96)
+            .padding(.bottom, 124)
         }
         .scrollContentBackground(.hidden)
         .background(AuroraField().ignoresSafeArea())
@@ -1085,7 +1100,10 @@ struct TodayMemoryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 ScreenTitle(text: "היום שלי")
-                    .padding(.bottom, 12)
+                Text(Date.now.formatted(date: .complete, time: .omitted))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(NativeTheme.secondary)
+                    .padding(.bottom, 8)
                 if actions.isEmpty && forgotten.isEmpty {
                     BloomEmpty(symbol: "sun.max")
                     Text("הכול רגוע בינתיים.")
@@ -1095,12 +1113,18 @@ struct TodayMemoryView: View {
                 } else {
                     todayArc(count: actions.count + forgotten.count)
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, 8)
+                        .padding(.bottom, 4)
+                    Text("לוח הזמנים")
+                        .font(.title3.weight(.heavy))
+                        .foregroundStyle(.white)
+                        .padding(.top, 8)
                 }
                 ForEach(Array(actions.enumerated()), id: \.element.id) { index, row in
                     todayRow(
                         title: MemoryReading.present(row.capture).title,
                         verb: row.action.title,
+                        when: row.action.dueAt ?? row.capture.taskDueAt,
+                        symbol: V3Icon.topic(MemoryReading.present(row.capture).category ?? ""),
                         later: "אחר כך",
                         done: "בוצע",
                         onOpen: { open(row.capture) },
@@ -1119,6 +1143,8 @@ struct TodayMemoryView: View {
                     todayRow(
                         title: MemoryReading.present(capture).title,
                         verb: "לחזור אליו",
+                        when: capture.taskDueAt,
+                        symbol: V3Icon.topic(MemoryReading.present(capture).category ?? ""),
                         later: "אחר כך",
                         done: "בוצע",
                         onOpen: {
@@ -1154,7 +1180,7 @@ struct TodayMemoryView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 96)
+            .padding(.bottom, 124)
         }
         .scrollContentBackground(.hidden)
         .background(AuroraField().ignoresSafeArea())
@@ -1178,12 +1204,21 @@ struct TodayMemoryView: View {
                     .rotationEffect(.degrees(90))
                     .shadow(color: Color(red: 1, green: 0.45, blue: 0.7).opacity(0.55), radius: 10)
                 VStack(spacing: 2) {
-                    Text("\(count)")
-                        .font(.system(size: 40, weight: .heavy, design: .rounded))
-                        .foregroundStyle(.white)
-                    Text("דברים להיום")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(NativeTheme.secondary)
+                    if let next = actions.compactMap({ $0.action.dueAt ?? $0.capture.taskDueAt }).filter({ $0 > Date() }).min() {
+                        Text(next.formatted(date: .omitted, time: .shortened))
+                            .font(.system(size: 36, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                        Text("התזכורת הבאה")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(NativeTheme.secondary)
+                    } else {
+                        Text("\(count)")
+                            .font(.system(size: 40, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                        Text("דברים להיום")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(NativeTheme.secondary)
+                    }
                 }
             }
             .frame(width: 220, height: 160)
@@ -1209,6 +1244,8 @@ struct TodayMemoryView: View {
     private func todayRow(
         title: String,
         verb: String,
+        when: Date?,
+        symbol: String,
         later: String,
         done: String,
         onOpen: @escaping () -> Void,
@@ -1216,7 +1253,18 @@ struct TodayMemoryView: View {
         onDone: @escaping () -> Void
     ) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                if let when {
+                    Text(when.formatted(date: .omitted, time: .shortened))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(NativeTheme.lime)
+                        .frame(width: 52, alignment: .leading)
+                }
+                Image(symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 36, height: 36)
+                    .accessibilityHidden(true)
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
@@ -1225,7 +1273,7 @@ struct TodayMemoryView: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         Text(verb)
-                            .font(.subheadline)
+                            .font(.caption)
                             .foregroundStyle(NativeTheme.secondary)
                             .lineLimit(1)
                     }
@@ -1234,14 +1282,16 @@ struct TodayMemoryView: View {
                 .buttonStyle(.plain)
                 Button(later, action: onLater)
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .controlSize(.mini)
                     .tint(NativeTheme.secondary)
-                Button(done, action: onDone)
-                    .buttonStyle(.borderedProminent)
-                    .tint(NativeTheme.accentFill)
-                    .controlSize(.small)
+                Button(action: onDone) {
+                    Image(systemName: "checkmark.circle")
+                        .font(.title3)
+                        .foregroundStyle(NativeTheme.lime)
+                }
+                .accessibilityLabel(done)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
             Rectangle().fill(NativeTheme.hairline).frame(height: 0.5)
         }
     }
