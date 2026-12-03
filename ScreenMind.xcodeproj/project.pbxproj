@@ -240,12 +240,6 @@
 			"path" = "ScreenMind/LiquidGlass.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"4DCF6B6E9B46A66E69008321" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "ScreenMind/Atmosphere.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
 		"689196FCAEC6F7CD9C28985A" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -361,13 +355,6 @@
 			"path" = "ScreenMind/Bloom";
 			"sourceTree" = "SOURCE_ROOT";
 		};
-		"E8670ABF5909279AC84961DB" = {
-			"isa" = "PBXFileReference";
-			"name" = "Fonts";
-			"lastKnownFileType" = "folder";
-			"path" = "ScreenMind/Fonts";
-			"sourceTree" = "SOURCE_ROOT";
-		};
 		"29BDD6188CEC16EE1B8AD40A" = {
 			"isa" = "PBXFileReference";
 			"name" = "hebrew-sample.png";
@@ -430,7 +417,6 @@
 				"C239D52417FAFF43F1ADFFF0",
 				"B32011095E85472D10D34FF6",
 				"502B89E0E8BB09660E597F21",
-				"4DCF6B6E9B46A66E69008321",
 				"689196FCAEC6F7CD9C28985A",
 				"8923B740766600FF0B502100",
 				"C804C0A6301FA6EF5A4C838C",
@@ -444,7 +430,6 @@
 				"DF9D0E0479C31175E5892161",
 				"C5BB9D9C3912130D0D281A78",
 				"9524365DCAE6F1F0401C8A68",
-				"E8670ABF5909279AC84961DB",
 				"29BDD6188CEC16EE1B8AD40A",
 			);
 			"sourceTree" = "<group>";
@@ -965,10 +950,6 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "502B89E0E8BB09660E597F21";
 		};
-		"713FCA67FE7CA75028ED32E7" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "4DCF6B6E9B46A66E69008321";
-		};
 		"DBA7AB3619E70FDE6DC5732D" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "689196FCAEC6F7CD9C28985A";
@@ -1032,7 +1013,6 @@
 				"7BE2AC19222ABD97E0041A5B",
 				"72BB17D2ED12E91A8B296E84",
 				"F9CAF1E122CE622745D759BC",
-				"713FCA67FE7CA75028ED32E7",
 				"DBA7AB3619E70FDE6DC5732D",
 				"489CBF00949DB253E07BF30D",
 				"D4BB594824FD1B599BA3CB8F",
@@ -1065,10 +1045,6 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9524365DCAE6F1F0401C8A68";
 		};
-		"45F5BD91C8C811247E1C0500" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "E8670ABF5909279AC84961DB";
-		};
 		"83AADB9322D2BD68DBBEEA58" = {
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = 2147483647;
@@ -1077,7 +1053,6 @@
 				"144F0EEE8B7F8429A6DAE5B4",
 				"6A72176AB86C50C405C33066",
 				"7E4593EEA846FC081D20677B",
-				"45F5BD91C8C811247E1C0500",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};

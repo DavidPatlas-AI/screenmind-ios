@@ -97,7 +97,7 @@ struct CaptureDetail: View {
                     }
                     .padding(20)
                 }
-                .atmosphere()
+                .background(NativeTheme.canvas)
                 .navigationTitle("הזיכרון")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

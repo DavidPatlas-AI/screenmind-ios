@@ -118,67 +118,30 @@ struct MemoryGardenView: View {
     private var quiet: Bool { reduce || lowPower }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ZStack(alignment: .topLeading) {
-                Group {
-                    if quiet || flowers.isEmpty {
-                        GardenBeds(flowers: flowers, dark: scheme == .dark) { open($0) }
-                            .background(GardenSky(dark: scheme == .dark))
-                    } else {
-                        GardenScene(
-                            flowers: flowers,
-                            total: total,
-                            previous: previous,
-                            dark: scheme == .dark,
-                            playing: playing,
-                            flight: flight
-                        ) { name in open(name) }
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                if quiet || flowers.isEmpty {
+                    GardenBeds(flowers: flowers, dark: scheme == .dark) { open($0) }
+                } else {
+                    GardenScene(
+                        flowers: flowers,
+                        total: total,
+                        previous: previous,
+                        dark: scheme == .dark,
+                        playing: playing,
+                        flight: flight
+                    ) { name in open(name) }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("גן הזיכרון")
-                .accessibilityValue(summary)
-                .accessibilityHint("כל נושא זמין גם בכפתורים שמתחת לגן.")
-                .accessibilityIdentifier("brain.garden")
-
-                // The title lives inside the scene, not above a box.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("המוח")
-                        .font(BrandFont.display(46))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-                    Text("\(flowers.count) נושאים פורחים · \(total) זיכרונות")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 20)
-                .allowsHitTesting(false)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-
-                Text(quiet ? "הקש על פרח כדי לפתוח נושא" : "סובב · צבוט · הקש על פרח")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.black.opacity(0.18), in: Capsule())
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 16)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 440)
-            .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 36, style: .continuous)
-                    .strokeBorder(Color.white.opacity(scheme == .dark ? 0.12 : 0.6), lineWidth: 1)
-            )
-            .shadow(color: Color(red: 0.10, green: 0.20, blue: 0.30).opacity(scheme == .dark ? 0.5 : 0.22), radius: 30, y: 16)
-            .padding(.horizontal, -8)
+            .frame(height: 270)
+            .liquidGlass(cornerRadius: 28, tint: NativeTheme.accent)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("גן הזיכרון")
+            .accessibilityValue(summary)
+            .accessibilityHint("כל נושא זמין גם בכפתורים שמתחת לגן.")
+            .accessibilityIdentifier("brain.garden")
             .onAppear {
                 flight = nil
                 playing = true
@@ -193,42 +156,49 @@ struct MemoryGardenView: View {
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: taps)
 
-            if !flowers.isEmpty {
+            Text(quiet
+                 ? "פרח לכל נושא. הגודל לפי מספר הצילומים, והצבע החזק לפי מה שנוסף לאחרונה."
+                 : "הגן גדל עם כל צילום: פרח לכל נושא, גודל לפי כמות, זוהר לפי מה שנוסף לאחרונה. סובב באצבע, צבוט לזום, הקש על פרח.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let first = flowers.first {
+                Button { open(first.name) } label: {
+                    Text("היכנס ל\(first.name)")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .buttonStyle(.bordered)
+                .tint(NativeTheme.accent)
+                .accessibilityLabel("היכנס לנושא \(first.name)")
+                .accessibilityValue("\(first.count) צילומים, \(MemoryGarden.recency(first.lastAdded))")
+            }
+            if flowers.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(Array(flowers.enumerated()), id: \.element.id) { index, flower in
+                    HStack(spacing: 8) {
+                        ForEach(Array(flowers.enumerated().dropFirst()), id: \.element.id) { index, flower in
                             Button { open(flower.name) } label: {
-                                HStack(spacing: 8) {
+                                HStack(spacing: 6) {
                                     Circle()
-                                        .fill(GardenPalette.color(index, dark: scheme == .dark).gradient)
-                                        .frame(width: 22, height: 22)
-                                        .overlay(Circle().fill(Color(red: 1, green: 0.84, blue: 0.45)).frame(width: 7, height: 7))
-                                        .shadow(color: GardenPalette.color(index, dark: scheme == .dark)
-                                                    .opacity(0.8 * MemoryGarden.glow(lastAdded: flower.lastAdded)), radius: 6)
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        Text(flower.name)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(NativeTheme.ink)
-                                            .lineLimit(1)
-                                        Text("\(flower.count) · \(MemoryGarden.recency(flower.lastAdded))")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
+                                        .fill(GardenPalette.color(index, dark: scheme == .dark))
+                                        .frame(width: 10, height: 10)
+                                        .opacity(0.35 + 0.65 * MemoryGarden.glow(lastAdded: flower.lastAdded))
+                                    Text("\(flower.name) · \(flower.count)")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(NativeTheme.ink)
+                                        .lineLimit(1)
                                 }
-                                .padding(.leading, 10)
-                                .padding(.trailing, 14)
-                                .frame(minHeight: 48)
-                                .liquidGlassCapsule(tint: GardenPalette.color(index, dark: scheme == .dark), interactive: true)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 36)
+                                .liquidGlassCapsule()
                             }
-                            .buttonStyle(DepthPressStyle())
-                            .accessibilityElement(children: .ignore)
+                            .buttonStyle(.plain)
                             .accessibilityLabel("היכנס לנושא \(flower.name)")
                             .accessibilityValue("\(flower.count) צילומים, \(MemoryGarden.recency(flower.lastAdded))")
-                            .accessibilityAddTraits(.isButton)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 2)
                 }
             }
         }
@@ -244,41 +214,6 @@ struct MemoryGardenView: View {
         let select = onSelect
         let delay = quiet ? 0.0 : 0.45
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { select(name) }
-    }
-}
-
-/// A painted sky for the still garden, matching the 3D one.
-private struct GardenSky: View {
-    var dark: Bool
-    var body: some View {
-        LinearGradient(colors: GardenAtmosphere.sky(dark: dark).map { Color(uiColor: $0) }, startPoint: .top, endPoint: .bottom)
-    }
-}
-
-/// Sky, fog and ground colors shared by the 3D garden and the still one.
-enum GardenAtmosphere {
-    static func sky(dark: Bool) -> [UIColor] {
-        dark
-            ? [UIColor(red: 0.04, green: 0.06, blue: 0.16, alpha: 1), UIColor(red: 0.10, green: 0.14, blue: 0.30, alpha: 1), UIColor(red: 0.08, green: 0.26, blue: 0.26, alpha: 1)]
-            : [UIColor(red: 0.42, green: 0.55, blue: 0.86, alpha: 1), UIColor(red: 0.95, green: 0.66, blue: 0.62, alpha: 1), UIColor(red: 0.99, green: 0.86, blue: 0.70, alpha: 1)]
-    }
-
-    static func fog(dark: Bool) -> UIColor {
-        dark ? UIColor(red: 0.08, green: 0.22, blue: 0.24, alpha: 1) : UIColor(red: 0.99, green: 0.84, blue: 0.72, alpha: 1)
-    }
-
-    static func ground(dark: Bool) -> UIColor {
-        dark ? UIColor(red: 0.07, green: 0.24, blue: 0.20, alpha: 1) : UIColor(red: 0.47, green: 0.70, blue: 0.52, alpha: 1)
-    }
-
-    static func skyImage(dark: Bool) -> UIImage {
-        let colors = sky(dark: dark)
-        let size = CGSize(width: 8, height: 256)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            let cg = colors.map(\.cgColor) as CFArray
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cg, locations: [0, 0.62, 1]) else { return }
-            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-        }
     }
 }
 
@@ -429,8 +364,8 @@ private struct GardenScene: UIViewRepresentable {
         private weak var garden: SCNNode?
         private weak var camera: SCNNode?
         private weak var focus: SCNNode?
-        private static let cameraBase = SCNVector3(0, 1.05, 3.7)
-        private static let focusBase = SCNVector3(0, 0.5, 0)
+        private static let cameraBase = SCNVector3(0, 1.45, 4.1)
+        private static let focusBase = SCNVector3(0, 0.42, 0)
         private static var halos: [String: UIImage] = [:]
 
         init(onArrive: @escaping (String) -> Void) { self.onArrive = onArrive }
@@ -446,11 +381,6 @@ private struct GardenScene: UIViewRepresentable {
             flying = nil
             let baseline = built.isEmpty ? previous : built
             let scene = SCNScene()
-            scene.background.contents = GardenAtmosphere.skyImage(dark: dark)
-            scene.fogColor = GardenAtmosphere.fog(dark: dark)
-            scene.fogStartDistance = 3.6
-            scene.fogEndDistance = 9
-            scene.fogDensityExponent = 1.4
             let garden = SCNNode()
             garden.name = "garden"
             scene.rootNode.addChildNode(garden)
@@ -462,9 +392,8 @@ private struct GardenScene: UIViewRepresentable {
             let now = Date()
             for (index, flower) in flowers.enumerated() {
                 let angle = Float(index) * spacing
-                let radius: Float = count > 6 ? (index % 2 == 0 ? 1.05 : 1.6) : 1.3
+                let radius: Float = count > 6 ? (index % 2 == 0 ? 1.15 : 1.6) : 1.38
                 let node = Self.flower(flower, index: index, dark: dark, now: now)
-                Self.addBuds(around: node, flower: flower, index: index, dark: dark)
                 node.position = SCNVector3(sin(angle) * radius, 0, cos(angle) * radius)
                 garden.addChildNode(node)
                 let target = Float(MemoryGarden.bloomSize(count: flower.count))
@@ -485,7 +414,6 @@ private struct GardenScene: UIViewRepresentable {
             }
             built = Dictionary(uniqueKeysWithValues: flowers.map { ($0.name, $0.count) })
             garden.runAction(Self.idleSpin(), forKey: "spin")
-            garden.addChildNode(Self.fireflies(dark: dark))
 
             let focus = SCNNode()
             focus.position = Self.focusBase
@@ -504,13 +432,12 @@ private struct GardenScene: UIViewRepresentable {
             let ambient = SCNNode()
             ambient.light = SCNLight()
             ambient.light?.type = .ambient
-            ambient.light?.intensity = dark ? 320 : 520
+            ambient.light?.intensity = dark ? 240 : 380
             scene.rootNode.addChildNode(ambient)
             let key = SCNNode()
             key.light = SCNLight()
             key.light?.type = .directional
-            key.light?.intensity = dark ? 520 : 1000
-            key.light?.color = dark ? UIColor(red: 0.7, green: 0.8, blue: 1, alpha: 1) : UIColor(red: 1, green: 0.88, blue: 0.76, alpha: 1)
+            key.light?.intensity = dark ? 700 : 900
             key.eulerAngles = SCNVector3(-0.85, 0.45, 0)
             scene.rootNode.addChildNode(key)
 
@@ -526,95 +453,35 @@ private struct GardenScene: UIViewRepresentable {
             .repeatForever(.rotateBy(x: 0, y: CGFloat.pi * 2, z: 0, duration: 70))
         }
 
-        /// A soft hill that fades into the fog, instead of a plate with a hard rim.
         private static func ground(dark: Bool) -> SCNNode {
             let holder = SCNNode()
-            let hill = SCNSphere(radius: 4.2)
-            hill.segmentCount = 64
+            let disc = SCNCylinder(radius: 2.05, height: 0.04)
+            disc.radialSegmentCount = 48
             let material = SCNMaterial()
             material.lightingModel = .physicallyBased
-            material.diffuse.contents = GardenAtmosphere.ground(dark: dark)
-            material.roughness.contents = 0.85
-            material.metalness.contents = 0.0
-            hill.materials = [material]
-            let hillNode = SCNNode(geometry: hill)
-            hillNode.scale = SCNVector3(1, 0.1, 1)
-            hillNode.position = SCNVector3(0, -0.41, 0)
-            holder.addChildNode(hillNode)
+            material.diffuse.contents = dark
+                ? UIColor(red: 0.16, green: 0.30, blue: 0.27, alpha: 1)
+                : UIColor(red: 0.80, green: 0.90, blue: 0.86, alpha: 1)
+            material.roughness.contents = 0.2
+            material.metalness.contents = 0.05
+            material.transparency = 0.62
+            disc.materials = [material]
+            let discNode = SCNNode(geometry: disc)
+            discNode.position = SCNVector3(0, -0.02, 0)
+            holder.addChildNode(discNode)
+            let rim = SCNTorus(ringRadius: 2.05, pipeRadius: 0.012)
+            rim.ringSegmentCount = 64
+            rim.pipeSegmentCount = 6
+            let rimMaterial = SCNMaterial()
+            rimMaterial.lightingModel = .constant
+            let accent = dark
+                ? UIColor(red: 0.49, green: 0.78, blue: 0.72, alpha: 1)
+                : UIColor(red: 0.11, green: 0.40, blue: 0.36, alpha: 1)
+            rimMaterial.diffuse.contents = accent
+            rimMaterial.emission.contents = accent
+            rim.materials = [rimMaterial]
+            holder.addChildNode(SCNNode(geometry: rim))
             return holder
-        }
-
-        /// Smaller flowers of the same color, one per extra screenshot (up to six),
-        /// so a busy topic reads as a patch, not a single stem.
-        private static func addBuds(around flower: SCNNode, flower model: GardenFlower, index: Int, dark: Bool) {
-            let extra = min(max(model.count - 1, 0), 6)
-            guard extra > 0 else { return }
-            let color = GardenPalette.uiColor(index, dark: dark)
-            let petal = SCNSphere(radius: 0.07)
-            petal.segmentCount = 10
-            let material = SCNMaterial()
-            material.lightingModel = .physicallyBased
-            material.diffuse.contents = color
-            material.emission.contents = color.withAlphaComponent(0.18)
-            material.roughness.contents = 0.45
-            petal.materials = [material]
-            let stem = SCNCylinder(radius: 0.01, height: 0.3)
-            stem.radialSegmentCount = 6
-            stem.materials = [matte(dark ? UIColor(red: 0.45, green: 0.72, blue: 0.52, alpha: 1) : UIColor(red: 0.26, green: 0.50, blue: 0.36, alpha: 1))]
-            for bud in 0..<extra {
-                let angle = Float(bud) * 2.39996 + Float(index)
-                let distance: Float = 0.22 + 0.06 * Float(bud % 3)
-                let height = 0.18 + 0.05 * Float((bud + index) % 3)
-                let node = SCNNode()
-                node.position = SCNVector3(cos(angle) * distance, 0, sin(angle) * distance)
-                let stemNode = SCNNode(geometry: stem)
-                stemNode.scale = SCNVector3(1, height / 0.3, 1)
-                stemNode.position = SCNVector3(0, height / 2, 0)
-                node.addChildNode(stemNode)
-                let head = SCNNode()
-                head.position = SCNVector3(0, height, 0)
-                for item in 0..<5 {
-                    let pivot = SCNNode()
-                    pivot.eulerAngles = SCNVector3(0, Float(item) / 5 * .pi * 2, 0)
-                    let blade = SCNNode(geometry: petal)
-                    blade.scale = SCNVector3(0.5, 0.16, 1.0)
-                    blade.position = SCNVector3(0, 0, 0.06)
-                    let hinge = SCNNode()
-                    hinge.eulerAngles = SCNVector3(-0.45, 0, 0)
-                    hinge.addChildNode(blade)
-                    pivot.addChildNode(hinge)
-                    head.addChildNode(pivot)
-                }
-                node.addChildNode(head)
-                flower.addChildNode(node)
-            }
-        }
-
-        /// Slow drifting lights: fireflies at night, pollen by day.
-        private static func fireflies(dark: Bool) -> SCNNode {
-            let system = SCNParticleSystem()
-            system.birthRate = dark ? 7 : 4
-            system.particleLifeSpan = 5
-            system.particleLifeSpanVariation = 2
-            system.particleSize = dark ? 0.028 : 0.022
-            system.particleSizeVariation = 0.01
-            system.particleColor = dark ? UIColor(red: 1, green: 0.88, blue: 0.5, alpha: 1) : UIColor(red: 1, green: 0.98, blue: 0.9, alpha: 1)
-            system.particleImage = halo(.white, key: "firefly")
-            system.blendMode = .additive
-            system.emitterShape = SCNBox(width: 3.2, height: 0.9, length: 3.2, chamferRadius: 0)
-            system.birthLocation = .volume
-            system.particleVelocity = 0.06
-            system.particleVelocityVariation = 0.05
-            system.spreadingAngle = 180
-            system.acceleration = SCNVector3(0, 0.012, 0)
-            let fade = CAKeyframeAnimation()
-            fade.values = [0, 1, 1, 0]
-            fade.keyTimes = [0, 0.2, 0.75, 1]
-            system.propertyControllers = [.opacity: SCNParticlePropertyController(animation: fade)]
-            let node = SCNNode()
-            node.position = SCNVector3(0, 0.6, 0)
-            node.addParticleSystem(system)
-            return node
         }
 
         private static func core(total: Int) -> SCNNode {
@@ -712,7 +579,7 @@ private struct GardenScene: UIViewRepresentable {
             centerNode.position = SCNVector3(0, 0.02, 0)
             head.addChildNode(centerNode)
 
-            let haloPlane = SCNPlane(width: 0.55, height: 0.55)
+            let haloPlane = SCNPlane(width: 0.8, height: 0.8)
             let haloMaterial = SCNMaterial()
             haloMaterial.lightingModel = .constant
             haloMaterial.diffuse.contents = Self.halo(color, key: "\(index)\(dark ? "d" : "l")")
@@ -722,13 +589,13 @@ private struct GardenScene: UIViewRepresentable {
             haloPlane.materials = [haloMaterial]
             let halo = SCNNode(geometry: haloPlane)
             halo.name = "halo"
-            halo.opacity = CGFloat(0.06 + 0.45 * glow)
+            halo.opacity = CGFloat(0.15 + 0.7 * glow)
             halo.constraints = [SCNBillboardConstraint()]
             head.addChildNode(halo)
             if glow > 0.55 {
                 let base = halo.opacity
                 halo.runAction(.repeatForever(.sequence([
-                    .fadeOpacity(to: min(1, base + 0.2), duration: 1.6),
+                    .fadeOpacity(to: min(1, base + 0.25), duration: 1.4),
                     .fadeOpacity(to: base, duration: 1.4)
                 ])))
             }
