@@ -274,58 +274,46 @@ enum V3Icon {
     }
 }
 
-/// One drawing for the whole graph. Nodes are projected from a slow 3D drift, not a scene per card.
+/// One drawing for the whole graph: two hemispheres seen from above, the biggest topics
+/// near the middle of each lobe. Lines stay faint until a node is focused or searched,
+/// then the connections light up and say why they exist.
 struct NeuralMap: View {
     var model: NeuralModel
     var focusID: String?
     var query: String = ""
     var onFocus: (NeuralNode) -> Void
     var onReset: () -> Void = {}
-    @State private var yaw: Double = 0.15
-    @State private var pitch: Double = 0.2
     @State private var zoom: CGFloat = 1
-    @State private var drag: CGSize = .zero
+    @State private var settledZoom: CGFloat = 1
     @State private var grown: CGFloat = MotionGate.quiet ? 1 : 0
 
     var body: some View {
         let quiet = MotionGate.quiet
-        ZStack {
-            RadialGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.42).opacity(0.55), .clear], center: .center, startRadius: 10, endRadius: 220)
-                .allowsHitTesting(false)
-            GeometryReader { proxy in
+        GeometryReader { proxy in
+            Group {
                 if quiet {
                     stage(size: proxy.size, phase: 0, quiet: true)
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
                         stage(size: proxy.size, phase: timeline.date.timeIntervalSinceReferenceDate, quiet: false)
                     }
-                    .gesture(DragGesture(minimumDistance: 8).onChanged { value in
-                        drag = value.translation
-                    }.onEnded { value in
-                        yaw += Double(value.translation.width) / 140
-                        pitch = min(1.1, max(-1.1, pitch + Double(value.translation.height) / 180))
-                        drag = .zero
-                    })
-                    .simultaneousGesture(MagnificationGesture().onChanged { value in
-                        zoom = min(1.8, max(0.7, value))
-                    })
-                    .simultaneousGesture(SpatialTapGesture().onEnded { value in
-                        let placed = layout(size: proxy.size, yaw: yaw, pitch: pitch, phase: 0, quiet: false)
-                        if let hit = placed.min(by: { hypot($0.point.x - value.location.x, $0.point.y - value.location.y) < hypot($1.point.x - value.location.x, $1.point.y - value.location.y) }),
-                           hypot(hit.point.x - value.location.x, hit.point.y - value.location.y) < 52 {
-                            onFocus(hit.node)
-                        }
-                    })
-                    .simultaneousGesture(TapGesture(count: 2).onEnded {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
-                            yaw = 0.15
-                            pitch = 0.2
-                            zoom = 1
-                        }
-                        onReset()
-                    })
                 }
             }
+            .contentShape(Rectangle())
+            .simultaneousGesture(MagnificationGesture()
+                .onChanged { value in zoom = min(1.6, max(0.8, settledZoom * value)) }
+                .onEnded { _ in settledZoom = zoom })
+            .simultaneousGesture(SpatialTapGesture().onEnded { value in
+                let placed = layout(size: proxy.size, phase: 0, quiet: true)
+                if let hit = placed.min(by: { distance($0.point, value.location) < distance($1.point, value.location) }),
+                   distance(hit.point, value.location) < 44 {
+                    onFocus(hit.node)
+                } else if focusID != nil {
+                    onReset()
+                }
+            })
+        }
+        .overlay {
             if model.nodes.isEmpty {
                 Text("המוח מתמלא מצילומים.")
                     .font(.body)
@@ -334,145 +322,171 @@ struct NeuralMap: View {
         }
         .onAppear {
             guard !quiet, grown < 1 else { grown = 1; return }
-            withAnimation(.easeOut(duration: 1.35)) { grown = 1 }
+            withAnimation(.easeOut(duration: 1.6)) { grown = 1 }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.nodes.isEmpty ? "המוח מתמלא מצילומים." : model.nodes.map(\.title).joined(separator: ", "))
+        .accessibilityLabel(model.nodes.isEmpty ? "המוח מתמלא מצילומים." : "מפת המוח: " + model.nodes.map(\.title).joined(separator: ", "))
     }
 
+    // MARK: Drawing
+
     private func stage(size: CGSize, phase: TimeInterval, quiet: Bool) -> some View {
-        let yawNow = yaw + Double(drag.width) / 140 + (quiet ? 0 : phase * 0.08)
-        let pitchNow = pitch + Double(drag.height) / 180
-        let placed = layout(size: size, yaw: yawNow, pitch: pitchNow, phase: phase, quiet: quiet)
+        let placed = layout(size: size, phase: phase, quiet: quiet)
         let byID = Dictionary(uniqueKeysWithValues: placed.map { ($0.node.id, $0) })
-        let searching = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let labels = visibleLabels(placed)
+        let explained = explainedLinks(byID)
         return ZStack {
-            Canvas { context, _ in
+            Canvas { context, canvas in
+                drawBrain(in: &context, size: canvas, quiet: quiet, phase: phase)
                 for (index, link) in model.links.enumerated() {
                     guard let a = byID[link.from], let b = byID[link.to] else { continue }
-                    let reveal = min(1, max(0, Double(grown) * 1.35 - Double(index) * 0.05))
+                    let reveal = min(1, max(0, Double(grown) * 1.4 - 0.25 - Double(index) * 0.04))
                     guard reveal > 0.02 else { continue }
-                    let mid = CGPoint(x: (a.point.x + b.point.x) / 2, y: min(a.point.y, b.point.y) - 18)
-                    let end = quad(a.point, mid, b.point, t: reveal)
+                    let control = bend(a.point, b.point, size: size)
                     var path = Path()
                     path.move(to: a.point)
-                    path.addQuadCurve(to: end, control: quad(a.point, mid, b.point, t: reveal * 0.5))
+                    path.addQuadCurve(to: quad(a.point, control, b.point, t: reveal), control: quad(a.point, control, b.point, t: reveal * 0.5))
                     let hot = edgeHot(link)
-                    context.stroke(path, with: .color((hot ? a.node.tint : Color.white).opacity(hot ? 0.9 : 0.16)), lineWidth: hot ? 2 : 1)
-                    if !quiet, hot, grown > 0.85 {
-                        let t = (phase * 0.32 + Double(index) * 0.17).truncatingRemainder(dividingBy: 1)
-                        let pulse = quad(a.point, mid, b.point, t: t * reveal)
-                        let rect = CGRect(x: pulse.x - 3.5, y: pulse.y - 3.5, width: 7, height: 7)
-                        context.fill(Path(ellipseIn: rect), with: .color(NativeTheme.lime))
+                    context.stroke(path,
+                                   with: .color((hot ? a.node.tint : Color.white).opacity(hot ? 0.85 : 0.1)),
+                                   style: StrokeStyle(lineWidth: hot ? 2.2 : 1, lineCap: .round))
+                    if !quiet, hot, grown > 0.9 {
+                        let t = (phase * 0.3 + Double(index) * 0.17).truncatingRemainder(dividingBy: 1)
+                        let pulse = quad(a.point, control, b.point, t: t)
+                        context.fill(Path(ellipseIn: CGRect(x: pulse.x - 3, y: pulse.y - 3, width: 6, height: 6)), with: .color(NativeTheme.lime))
                     }
                 }
             }
             .allowsHitTesting(false)
-            ForEach(placed.sorted { $0.depth < $1.depth }, id: \.node.id) { item in
+
+            ForEach(Array(placed.enumerated()), id: \.element.node.id) { index, item in
                 let hot = nodeHot(item.node)
-                let side = (item.node.kind == .topic ? 52 : 40) * item.scale
-                VStack(spacing: 2) {
-                    ZStack {
-                        Circle().fill(item.node.tint.opacity(hot ? 0.45 : 0.1)).frame(width: side + 10, height: side + 10)
-                        Image(item.node.icon).resizable().scaledToFit().frame(width: side * 0.72, height: side * 0.72)
-                    }
-                    .frame(width: side, height: side)
-                    Text(item.node.title)
-                        .font(.system(size: 10, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(width: 78)
-                        .foregroundStyle(.white)
-                        .opacity(labelShown(item.node, hot: hot) ? 1 : 0)
+                let appear = min(1, max(0, Double(grown) * 1.5 - Double(index) * 0.06))
+                let side = (item.node.kind == .topic || item.node.kind == .today ? 50 : 38) * item.scale
+                ZStack {
+                    Circle()
+                        .fill(item.node.tint.opacity(hot ? 0.34 : 0.08))
+                        .overlay(Circle().strokeBorder(item.node.tint.opacity(hot ? 0.9 : 0.2), lineWidth: 1.2))
+                        .shadow(color: item.node.tint.opacity(hot ? 0.6 : 0), radius: 10)
+                    Image(item.node.icon).resizable().scaledToFit().padding(side * 0.17)
                 }
+                .frame(width: side, height: side)
+                .scaleEffect(0.3 + 0.7 * appear)
+                .opacity(appear * (hot ? 1 : 0.35))
                 .position(item.point)
-                .opacity(hot ? 1 : (searching ? 0.18 : 0.38))
                 .allowsHitTesting(false)
+            }
+
+            ForEach(placed.filter { labels.contains($0.node.id) }, id: \.node.id) { item in
+                let hot = nodeHot(item.node)
+                Text(item.node.title)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: 96)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Color.black.opacity(0.55), in: Capsule())
+                    .overlay(Capsule().strokeBorder(item.node.tint.opacity(0.5), lineWidth: 0.8))
+                    .position(labelPoint(item))
+                    .opacity(Double(grown) * (hot ? 1 : 0.45))
+                    .allowsHitTesting(false)
+            }
+
+            ForEach(explained, id: \.link.id) { entry in
+                Text(entry.link.reason)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(NativeTheme.canvas)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: 140)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(NativeTheme.lime, in: Capsule())
+                    .position(entry.point)
+                    .allowsHitTesting(false)
             }
         }
         .frame(width: size.width, height: size.height)
     }
 
-    private func labelShown(_ node: NeuralNode, hot: Bool) -> Bool {
-        guard hot else { return false }
-        if node.kind == .topic || node.kind == .product || node.kind == .today { return zoom >= 0.85 }
-        return focusID == node.id || zoom > 1.2
-    }
-
-    private func nodeHot(_ node: NeuralNode) -> Bool {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !needle.isEmpty {
-            return node.title.localizedStandardContains(needle)
+    /// Two hemispheres with a few folds, so the map reads as a brain at a glance.
+    private func drawBrain(in context: inout GraphicsContext, size: CGSize, quiet: Bool, phase: TimeInterval) {
+        let breathe = quiet ? 1 : 1 + 0.012 * sin(phase * 0.9)
+        for lobe in [-1.0, 1.0] {
+            let rect = lobeRect(lobe, size: size, scale: breathe)
+            let shell = Path(roundedRect: rect, cornerRadius: rect.width * 0.48)
+            context.fill(shell, with: .radialGradient(
+                Gradient(colors: [Color(red: 0.45, green: 0.35, blue: 0.95).opacity(0.22 * Double(grown)), Color(red: 0.2, green: 0.15, blue: 0.5).opacity(0.06)]),
+                center: CGPoint(x: rect.midX, y: rect.midY), startRadius: 4, endRadius: rect.height * 0.6))
+            context.stroke(shell, with: .color(Color(red: 0.75, green: 0.7, blue: 1).opacity(0.28 * Double(grown))), lineWidth: 1.2)
+            for fold in 1...3 {
+                var gyrus = Path()
+                let y = rect.minY + rect.height * CGFloat(fold) / 4
+                let inset = rect.width * 0.14
+                gyrus.move(to: CGPoint(x: rect.minX + inset, y: y))
+                let waves = 4
+                let step = (rect.width - inset * 2) / CGFloat(waves)
+                for wave in 0..<waves {
+                    let start = rect.minX + inset + step * CGFloat(wave)
+                    gyrus.addQuadCurve(to: CGPoint(x: start + step, y: y),
+                                       control: CGPoint(x: start + step / 2, y: y + (wave.isMultiple(of: 2) ? -9 : 9)))
+                }
+                context.stroke(gyrus, with: .color(Color.white.opacity(0.06 * Double(grown))), lineWidth: 1)
+            }
         }
-        guard let focusID else { return true }
-        if node.id == focusID { return true }
-        return model.links.contains { ($0.from == focusID && $0.to == node.id) || ($0.to == focusID && $0.from == node.id) }
     }
 
-    private func edgeHot(_ link: NeuralLink) -> Bool {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !needle.isEmpty {
-            guard let a = model.nodes.first(where: { $0.id == link.from }),
-                  let b = model.nodes.first(where: { $0.id == link.to }) else { return false }
-            return nodeHot(a) && nodeHot(b)
-        }
-        return focused(link.from) && focused(link.to)
+    private func lobeRect(_ lobe: Double, size: CGSize, scale: Double = 1) -> CGRect {
+        let width = size.width * 0.44 * CGFloat(zoom) * CGFloat(scale)
+        let height = size.height * 0.86 * CGFloat(zoom) * CGFloat(scale)
+        let gap = size.width * 0.012
+        let centerX = size.width / 2 + CGFloat(lobe) * (width / 2 + gap)
+        return CGRect(x: centerX - width / 2, y: size.height / 2 - height / 2, width: width, height: height)
     }
 
-    private func focused(_ id: String) -> Bool {
-        guard let focusID else { return true }
-        if id == focusID { return true }
-        return model.links.contains { ($0.from == focusID && $0.to == id) || ($0.to == focusID && $0.from == id) }
-    }
+    // MARK: Layout
 
     private struct Placed {
         var node: NeuralNode
         var point: CGPoint
-        var depth: Double
         var scale: CGFloat
     }
 
-    private func layout(size: CGSize, yaw: Double, pitch: Double, phase: TimeInterval, quiet: Bool) -> [Placed] {
-        let count = max(model.nodes.count, 1)
-        let focus = model.nodes.first { $0.id == focusID }
-        let raw = model.nodes.enumerated().map { index, node in
-            let lobe: Double = index.isMultiple(of: 2) ? -1 : 1
-            let along = Double(index / 2) / Double(max(1, (count + 1) / 2))
-            let cortex = -1.05 + along * 2.15
-            var x = lobe * (0.42 + 0.22 * sin(cortex))
-            var y = cos(cortex) * 0.62
-            var z = sin(cortex * 1.4 + lobe) * 0.45
-            if let focus, node.id != focus.id, !focused(node.id) {
-                x *= 1.2; y *= 1.15; z *= 1.1
-            } else if focus != nil, node.id != focusID {
-                x *= 0.78; y *= 0.78
-            }
-            let drift = quiet ? 0 : sin(phase * 0.35 + Double(index)) * 0.04
-            let cy = cos(yaw); let sy = sin(yaw)
-            let cp = cos(pitch); let sp = sin(pitch)
-            let x1 = x * cy - z * sy
-            let z1 = x * sy + z * cy
-            let y1 = (y + drift) * cp - z1 * sp
-            let z2 = (y + drift) * sp + z1 * cp
-            let depth = 2.4 + z2
-            let perspective = CGFloat(1.35 / depth)
-            let spread = min(size.width, size.height) * 0.62 * CGFloat(zoom)
-            let point = CGPoint(
-                x: size.width / 2 + CGFloat(x1) * spread * perspective,
-                y: size.height / 2 + CGFloat(y1) * spread * perspective
-            )
-            let scale = max(0.72, min(1.25, perspective * CGFloat(zoom)))
-            return Placed(node: node, point: point, depth: z2, scale: scale)
+    /// Topics alternate between the hemispheres; inside each lobe a sunflower spiral puts
+    /// the largest topic in the middle and the rest around it.
+    private func layout(size: CGSize, phase: TimeInterval, quiet: Bool) -> [Placed] {
+        var left: [NeuralNode] = []
+        var right: [NeuralNode] = []
+        for (index, node) in model.nodes.enumerated() {
+            if index.isMultiple(of: 2) { right.append(node) } else { left.append(node) }
         }
-        return separate(raw, in: size)
+        let maxCount = Double(model.nodes.map(\.count).max() ?? 1)
+        var placed: [Placed] = []
+        for (lobe, nodes) in [(1.0, right), (-1.0, left)] {
+            let rect = lobeRect(lobe, size: size)
+            for (slot, node) in nodes.enumerated() {
+                let radius = nodes.count <= 1 ? 0 : sqrt(Double(slot) / Double(nodes.count - 1)) * 0.36
+                let angle = Double(slot) * 2.39996 + (lobe > 0 ? 0.4 : 2.8)
+                let drift = quiet ? 0 : sin(phase * 0.5 + Double(slot) * 1.3 + lobe) * 2.5
+                let point = CGPoint(
+                    x: rect.midX + CGFloat(cos(angle) * radius) * rect.width * 1.1 + CGFloat(drift),
+                    y: rect.midY + CGFloat(sin(angle) * radius) * rect.height + CGFloat(drift * 0.6)
+                )
+                let weight = 0.85 + 0.3 * (Double(node.count) / maxCount)
+                placed.append(Placed(node: node, point: point, scale: CGFloat(weight) * min(1.15, zoom)))
+            }
+        }
+        return separate(placed, in: size)
     }
 
-    /// Push icons apart so the captions do not sit on top of each other.
+    /// Push icons apart so neither the icons nor their labels sit on top of each other.
     private func separate(_ items: [Placed], in size: CGSize) -> [Placed] {
         var points = items.map(\.point)
-        let minDist: CGFloat = 76
-        let pad: CGFloat = 36
-        for _ in 0..<8 {
+        let minDist: CGFloat = 62
+        let pad: CGFloat = 30
+        for _ in 0..<10 {
             for i in points.indices {
                 for j in points.indices where j > i {
                     let dx = points[j].x - points[i].x
@@ -485,14 +499,110 @@ struct NeuralMap: View {
                     points[j].x += dx / dist * push
                     points[j].y += dy / dist * push
                 }
+            }
+            for i in points.indices {
                 points[i].x = min(size.width - pad, max(pad, points[i].x))
-                points[i].y = min(size.height - pad, max(pad, points[i].y))
+                points[i].y = min(size.height - pad - 14, max(pad, points[i].y))
             }
         }
-        return zip(items, points).map { item, point in
-            Placed(node: item.node, point: point, depth: item.depth, scale: item.scale)
-        }
+        return zip(items, points).map { Placed(node: $0.node, point: $1, scale: $0.scale) }
     }
+
+    private func labelPoint(_ item: Placed) -> CGPoint {
+        let side = (item.node.kind == .topic || item.node.kind == .today ? 50 : 38) * item.scale
+        return CGPoint(x: item.point.x, y: item.point.y + side / 2 + 10)
+    }
+
+    /// Every node gets a label unless it would collide with a more important one.
+    private func visibleLabels(_ placed: [Placed]) -> Set<String> {
+        let ranked = placed.sorted { lhs, rhs in
+            let l = nodeHot(lhs.node), r = nodeHot(rhs.node)
+            if l != r { return l }
+            return lhs.node.count > rhs.node.count
+        }
+        var taken: [CGRect] = []
+        var shown: Set<String> = []
+        for item in ranked {
+            let point = labelPoint(item)
+            let width = min(110, CGFloat(item.node.title.count) * 6.5 + 16)
+            let rect = CGRect(x: point.x - width / 2, y: point.y - 9, width: width, height: 18)
+            let icons = placed.filter { $0.node.id != item.node.id }.map { other -> CGRect in
+                let side: CGFloat = (other.node.kind == .topic || other.node.kind == .today ? 50 : 38) * other.scale
+                return CGRect(x: other.point.x - side / 2, y: other.point.y - side / 2, width: side, height: side)
+            }
+            if taken.contains(where: { $0.intersects(rect) }) || icons.contains(where: { $0.insetBy(dx: 6, dy: 6).intersects(rect) }) {
+                if focusID != item.node.id { continue }
+            }
+            taken.append(rect)
+            shown.insert(item.node.id)
+        }
+        return shown
+    }
+
+    private struct Explained {
+        var link: NeuralLink
+        var point: CGPoint
+    }
+
+    /// With a node focused, the reasons for its connections sit on the lines themselves.
+    private func explainedLinks(_ byID: [String: Placed]) -> [Explained] {
+        guard let focusID else { return [] }
+        var result: [Explained] = []
+        var taken: [CGRect] = []
+        for link in model.links where link.from == focusID || link.to == focusID {
+            guard let a = byID[link.from], let b = byID[link.to] else { continue }
+            let point = CGPoint(x: (a.point.x + b.point.x) / 2, y: (a.point.y + b.point.y) / 2 - 8)
+            let rect = CGRect(x: point.x - 70, y: point.y - 10, width: 140, height: 20)
+            guard !taken.contains(where: { $0.intersects(rect) }) else { continue }
+            taken.append(rect)
+            result.append(Explained(link: link, point: point))
+            if result.count == 3 { break }
+        }
+        return result
+    }
+
+    // MARK: Highlight
+
+    private var needle: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func matches(_ node: NeuralNode) -> Bool {
+        !needle.isEmpty && node.title.localizedStandardContains(needle)
+    }
+
+    private func linked(_ a: String, _ b: String) -> Bool {
+        model.links.contains { ($0.from == a && $0.to == b) || ($0.from == b && $0.to == a) }
+    }
+
+    /// Search lights the matches and everything one step away from them.
+    private func nodeHot(_ node: NeuralNode) -> Bool {
+        if !needle.isEmpty {
+            let hits = model.nodes.filter(matches)
+            if hits.isEmpty { return true }
+            return hits.contains { $0.id == node.id || linked($0.id, node.id) }
+        }
+        guard let focusID else { return true }
+        return node.id == focusID || linked(focusID, node.id)
+    }
+
+    /// At rest every line is faint. Focus or search lights only the relevant ones.
+    private func edgeHot(_ link: NeuralLink) -> Bool {
+        if !needle.isEmpty {
+            let hits = Set(model.nodes.filter(matches).map(\.id))
+            return hits.contains(link.from) || hits.contains(link.to)
+        }
+        guard let focusID else { return false }
+        return link.from == focusID || link.to == focusID
+    }
+
+    // MARK: Geometry
+
+    private func bend(_ a: CGPoint, _ b: CGPoint, size: CGSize) -> CGPoint {
+        // Lines arc toward the centre line, like fibres crossing between hemispheres.
+        let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+        return CGPoint(x: mid.x + (size.width / 2 - mid.x) * 0.35, y: mid.y - 14)
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
 
     private func quad(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, t: Double) -> CGPoint {
         let u = CGFloat(t)

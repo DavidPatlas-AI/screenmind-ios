@@ -81,6 +81,7 @@ struct DepthTimelineView: View {
     @EnvironmentObject private var library: NativeLibrary
     var onAsk: ((String) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var position: CGFloat = 0
     @State private var dragStart: CGFloat?
     @State private var openedID: String?
@@ -92,8 +93,10 @@ struct DepthTimelineView: View {
             if items.isEmpty {
                 ContentUnavailableView("עוד אין זיכרונות לפי חודשים.", systemImage: "calendar",
                                        description: Text("אחרי שמירת כמה צילומים הם יסתדרו כאן לפי תאריך."))
-            } else {
+            } else if reduce || voiceOver {
                 FlatTimeline(items: items, months: months) { openedID = $0 }
+            } else {
+                depthStack(items: items, months: months)
             }
         }
         .background(NativeTheme.canvas)
@@ -177,7 +180,7 @@ struct DepthTimelineView: View {
                 .font(.title3.bold())
                 .foregroundStyle(NativeTheme.ink)
                 .contentTransition(.numericText())
-            Text("\(index + 1) מתוך \(total)")
+            Text("\(index + 1) מתוך \(total) · החלק למעלה כדי לחזור אחורה בזמן")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

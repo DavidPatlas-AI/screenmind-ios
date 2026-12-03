@@ -288,10 +288,12 @@ final class ScreenMindUITests: XCTestCase {
         let timeline = app.descendants(matching: .any).matching(identifier: "home.timeline").firstMatch
         XCTAssertTrue(timeline.waitForExistence(timeout: 5))
         timeline.tap()
-        let list = app.descendants(matching: .any).matching(identifier: "timeline.list").firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 6))
+        let stack = app.descendants(matching: .any).matching(identifier: "timeline.stack").firstMatch
+        XCTAssertTrue(stack.waitForExistence(timeout: 6))
         sleep(1)
         snap("31-depth-timeline")
+        stack.swipeUp()
+        sleep(1)
         snap("32-depth-timeline-travel")
 
         app.tabBars.buttons["המוח"].tap()

@@ -150,12 +150,18 @@ struct NativeHome: View {
     /// content can scroll clear. On the `TabView` they would cover the tab bar.
     private func tabPage<Content: View>(tag: Int, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack {
+            // No bottom padding on the frame: that cut every screen off in a hard line
+            // above the tab bar. The screens pad their own scroll content instead,
+            // so rows scroll under the floating bar and the last one still clears it.
             content()
                 .screenMindBars()
-                .padding(.bottom, 80)
+                .contentMargins(.bottom, 16, for: .scrollContent)
                 .background(AuroraField().ignoresSafeArea())
         }
-        .toolbarBackground(.hidden, for: .navigationBar)
+        // Clear at the top, dark glass once content scrolls under it, so the + and
+        // settings buttons never sit on top of a card.
+        .toolbarBackground(.automatic, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .modifier(TabSettle(active: tab == tag))
     }
 

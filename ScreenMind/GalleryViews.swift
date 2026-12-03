@@ -526,15 +526,21 @@ struct AskMemoryView: View {
                         NeuralMap(model: model, focusID: focus?.id, query: question, onFocus: { node in
                             focus = node
                         }, onReset: { focus = nil })
-                        .frame(height: 300)
+                        .frame(height: 380)
                     }
                 }
                 if library.active.isEmpty {
-                    BloomEmpty(symbol: "sparkles")
+                    // The header already shows the gem; a second logo here competed with it.
                     Text("המוח מתמלא מצילומים.")
-                        .font(.body)
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(NativeTheme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 24)
+                    Text("סרוק צילומי מסך בלשונית הזיכרון, וכל נושא יצמח כאן כצומת במפה. הכול נשאר במכשיר.")
+                        .font(.subheadline)
+                        .foregroundStyle(NativeTheme.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else {
                     if !showMap {
                         insightFeed(cards)
@@ -561,7 +567,7 @@ struct AskMemoryView: View {
                         if let smart = turn.smart, !smart.hits.isEmpty {
                             ForEach(Array(smart.hits.prefix(8))) { hit in
                                 if let capture = library.capture(hit.id) {
-                                    SmartResultRow(capture: capture, hit: hit) { open(capture) }
+                                    SmartResultRow(capture: capture, hit: hit, best: smart.hits.first?.score ?? hit.score) { open(capture) }
                                 }
                             }
                         } else if !turn.searching {
@@ -756,7 +762,8 @@ private struct AskRow: View {
 
     var body: some View {
         Button(action: action) {
-            resultCard(photo: 72, trailing: MatchRing(percent: 72, tint: NativeTheme.category(card.category)))
+            // No match ring here: this row is a plain answer, and a fixed number would be invented.
+            resultCard(photo: 72, trailing: Image(systemName: "chevron.left").font(.caption.weight(.semibold)).foregroundStyle(NativeTheme.secondary))
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityLabel(card.title)
@@ -792,6 +799,9 @@ private struct SmartResultRow: View {
     @EnvironmentObject private var library: NativeLibrary
     let capture: Capture
     let hit: SmartHit
+    /// The top score in this search. The ring shows each result against it, so equal
+    /// results show equal rings and the best one reads 100.
+    let best: Double
     let action: () -> Void
     private var card: MemoryCard { MemoryReading.present(capture) }
 
@@ -826,21 +836,28 @@ private struct SmartResultRow: View {
             }
             .buttonStyle(DepthPressStyle())
             .accessibilityLabel(card.title)
-            if !hit.reasons.isEmpty {
-                DisclosureGroup("למה זה נמצא") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(hit.reasons.prefix(3))) { reason in
-                            Text(reason.text)
-                                .font(.caption)
-                                .foregroundStyle(NativeTheme.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+            if let first = hit.reasons.first {
+                // The main reason is always visible; the rest fold away.
+                Label(first.text, systemImage: first.symbol)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(NativeTheme.lime)
+                    .lineLimit(2)
+                if hit.reasons.count > 1 {
+                    DisclosureGroup("עוד \(min(hit.reasons.count - 1, 3)) סיבות") {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(hit.reasons.dropFirst().prefix(3))) { reason in
+                                Label(reason.text, systemImage: reason.symbol)
+                                    .font(.caption)
+                                    .foregroundStyle(NativeTheme.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
+                        .padding(.top, 4)
                     }
-                    .padding(.top, 4)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(NativeTheme.secondary)
+                    .tint(NativeTheme.secondary)
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(NativeTheme.secondary)
-                .tint(NativeTheme.secondary)
             }
         }
         .padding(12)
@@ -848,9 +865,9 @@ private struct SmartResultRow: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(NativeTheme.hairline, lineWidth: 1))
     }
 
-    /// Search scores are small additive weights, not a 0–100. Map them onto a ring that still reads as a match.
     private var matchPercent: Int {
-        Int(min(96, max(38, 40 + hit.score * 6)).rounded())
+        guard best > 0 else { return 0 }
+        return Int((min(1, hit.score / best) * 100).rounded())
     }
 
     private func highlighted(_ text: String) -> AttributedString {
@@ -1222,9 +1239,11 @@ struct TodayMemoryView: View {
                 }
             }
             .frame(width: 220, height: 160)
+            // Real shares of today's list, not decoration: what to act on, and what to come back to.
+            let total = Double(max(actions.count + forgotten.count, 1))
             HStack(spacing: 16) {
-                miniArc("שעת זהב", Color(red: 1, green: 0.62, blue: 0.23), 0.4)
-                miniArc("דמדומים", Color(red: 0.54, green: 0.42, blue: 1), 0.7)
+                miniArc("\(actions.count) לעשות", Color(red: 1, green: 0.62, blue: 0.23), Double(actions.count) / total)
+                miniArc("\(forgotten.count) לחזור אליהם", Color(red: 0.54, green: 0.42, blue: 1), Double(forgotten.count) / total)
             }
         }
     }
