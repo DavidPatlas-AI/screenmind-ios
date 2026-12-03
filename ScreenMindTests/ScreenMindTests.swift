@@ -1495,3 +1495,109 @@ import UIKit
         BloomSplashGate.finished = false
     }
 }
+
+@MainActor final class InnovationWaveTests: XCTestCase {
+    private func capture(_ seed: String, title: String, text: String, at date: Date = Date()) -> Capture {
+        Capture(id: String(repeating: seed, count: 64), originalName: seed + ".png", createdAt: date, title: title, text: text, source: "test")
+    }
+
+    func testHebrewVariantsStripPrefixesPluralsAndFinalLetters() {
+        let plain = SmartLexicon.finals("מתכון")
+        XCTAssertEqual(plain, "מתכונ")
+        XCTAssertTrue(SmartLexicon.variants("והמתכון").contains(plain))
+        XCTAssertTrue(SmartLexicon.variants("מתכונים").contains(plain))
+        XCTAssertTrue(SmartLexicon.variants("הבצק").contains("בצק"))
+        XCTAssertEqual(SmartLexicon.variants("אמא"), ["אמא"])
+        XCTAssertEqual(SmartLexicon.displayForms("מתכונ"), ["מתכון", "מתכונ"])
+    }
+
+    func testSmartSearchExplainsWhyTheDoughRecipeMatched() async {
+        let cake = capture("a", title: "עוגת שוקולד", text: "מתכון לעוגת שמרים עם שוקולד\n40 דקות\nבצק שמרים ומלית שוקולד")
+        let lamp = capture("b", title: "מנורה", text: "מנורת לילה לסלון")
+        let result = await SmartSearchEngine.shared.search("המתכון עם הבצק של אמא", captures: [lamp, cake], semantic: false)
+        XCTAssertEqual(result.hits.first?.id, cake.id)
+        XCTAssertFalse(result.hits.contains { $0.id == lamp.id })
+        let reasons = result.hits.first?.reasons.map(\.text) ?? []
+        XCTAssertTrue(reasons.contains { $0.contains("בצק") }, "\(reasons)")
+        XCTAssertTrue(result.missing.contains("אמא"))
+        XCTAssertNotNil(result.hits.first?.snippet)
+    }
+
+    func testSmartSearchBridgesEnglishAndHebrew() async {
+        let bread = capture("c", title: "Bread", text: "Easy dough with yeast and flour")
+        let result = await SmartSearchEngine.shared.search("בצק", captures: [bread], semantic: false)
+        XCTAssertEqual(result.hits.first?.id, bread.id)
+        XCTAssertEqual(result.hits.first?.reasons.first?.kind, .related)
+    }
+
+    func testGardenSizeGrowsWithCountAndGlowFadesWithAge() {
+        XCTAssertLessThan(MemoryGarden.bloomSize(count: 1), MemoryGarden.bloomSize(count: 3))
+        XCTAssertLessThan(MemoryGarden.bloomSize(count: 3), MemoryGarden.bloomSize(count: 30))
+        XCTAssertLessThanOrEqual(MemoryGarden.bloomSize(count: 10_000), 1.5501)
+        let now = Date()
+        XCTAssertEqual(MemoryGarden.glow(lastAdded: now, now: now), 1, accuracy: 0.001)
+        XCTAssertLessThan(MemoryGarden.glow(lastAdded: now.addingTimeInterval(-10 * 86_400), now: now), 0.5)
+        XCTAssertGreaterThanOrEqual(MemoryGarden.glow(lastAdded: .distantPast, now: now), 0.12)
+        XCTAssertEqual(MemoryGarden.petals(count: 1), 5)
+        XCTAssertEqual(MemoryGarden.petals(count: 100), 12)
+    }
+
+    func testGardenHasOneFlowerPerTopicLargestFirst() {
+        var items: [Capture] = []
+        for (index, seed) in ["1", "2", "3"].enumerated() {
+            var item = capture(seed, title: "פריט \(index)", text: "פרטים")
+            item.collection = "הבית"
+            items.append(item)
+        }
+        var other = capture("4", title: "ספר", text: "פרטים")
+        other.collection = "קריאה"
+        items.append(other)
+        let flowers = MemoryGarden.flowers(from: items)
+        XCTAssertEqual(flowers.first?.name, "הבית")
+        XCTAssertEqual(flowers.first?.count, 3)
+        XCTAssertTrue(flowers.contains { $0.name == "קריאה" && $0.count == 1 })
+    }
+
+    func testTimelineGroupsMonthsNewestFirstAndFindsTheMonthOfACard() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let november = calendar.date(from: DateComponents(year: 2026, month: 11, day: 20))!
+        let october = calendar.date(from: DateComponents(year: 2026, month: 10, day: 3))!
+        let items = DepthTimelineModel.ordered([
+            capture("5", title: "ישן", text: "", at: october),
+            capture("6", title: "חדש", text: "", at: november),
+            capture("7", title: "חדש 2", text: "", at: november.addingTimeInterval(-3600))
+        ])
+        XCTAssertEqual(items.first?.title, "חדש")
+        let months = DepthTimelineModel.months(items, calendar: calendar)
+        XCTAssertEqual(months.map(\.key), ["2026-11", "2026-10"])
+        XCTAssertEqual(months.map(\.count), [2, 1])
+        XCTAssertEqual(DepthTimelineModel.monthIndex(for: 2, in: months), 1)
+        XCTAssertEqual(DepthTimelineModel.monthIndex(for: 0, in: months), 0)
+        XCTAssertGreaterThan(DepthTimelineModel.depth(0).scale, DepthTimelineModel.depth(2).scale)
+        XCTAssertLessThan(DepthTimelineModel.depth(-0.5).opacity, 1)
+    }
+
+    func testTodayPlannerOffersTheRecipeAndKeepsOneItemPerCapture() {
+        let cake = capture("8", title: "עוגת שוקולד", text: "מתכון לעוגת שמרים\nמצרכים: קמח, שמרים\n40 דקות")
+        let items = TodayPlanner.items(from: [cake])
+        XCTAssertLessThanOrEqual(items.filter { $0.captureID == cake.id }.count, 1)
+        if let first = items.first {
+            XCTAssertEqual(first.kind, .cook)
+            XCTAssertEqual(first.actionID, SuggestedAction.Kind.cookThis.rawValue)
+        }
+        XCTAssertEqual(TodayPlanner.dueLabel(nil), "משימה פתוחה")
+    }
+
+    func testWidgetResolutionHidesTheItemAndLeavesANoteForTheApp() {
+        TodayStore.clearResolutions()
+        let item = TodayItem(id: "x:cookThis", captureID: "x", actionID: "cookThis", kind: .cook, title: "עוגה", detail: "", dueAt: nil)
+        XCTAssertTrue(TodayStore.save(TodaySnapshot(items: [item], total: 1, updatedAt: Date())))
+        TodayStore.resolve(itemID: item.id, outcome: .done)
+        XCTAssertTrue(TodayStore.load().items.isEmpty)
+        XCTAssertEqual(TodayStore.resolutions().first?.outcome, .done)
+        XCTAssertEqual(TodayStore.resolutions().first?.actionID, "cookThis")
+        TodayStore.clearResolutions()
+        XCTAssertTrue(TodayStore.resolutions().isEmpty)
+    }
+}
