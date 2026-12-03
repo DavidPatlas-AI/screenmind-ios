@@ -156,6 +156,16 @@ struct NativeHome: View {
             content()
                 .screenMindBars()
                 .contentMargins(.bottom, 16, for: .scrollContent)
+                .overlay(alignment: .top) {
+                    // Content fades out under the + and settings buttons instead of
+                    // sliding beneath them as a readable card.
+                    LinearGradient(colors: [NativeTheme.canvas.opacity(0.92), NativeTheme.canvas.opacity(0)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 64)
+                        .ignoresSafeArea(edges: .top)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 .background(AuroraField().ignoresSafeArea())
         }
         // Clear at the top, dark glass once content scrolls under it, so the + and

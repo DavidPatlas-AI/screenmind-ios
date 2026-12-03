@@ -567,7 +567,8 @@ struct AskMemoryView: View {
                         if let smart = turn.smart, !smart.hits.isEmpty {
                             ForEach(Array(smart.hits.prefix(8))) { hit in
                                 if let capture = library.capture(hit.id) {
-                                    SmartResultRow(capture: capture, hit: hit, best: smart.hits.first?.score ?? hit.score) { open(capture) }
+                                    SmartResultRow(capture: capture, hit: hit, best: smart.hits.first?.score ?? hit.score,
+                                                   ranked: Set(smart.hits.map(\.score)).count > 1) { open(capture) }
                                 }
                             }
                         } else if !turn.searching {
@@ -802,6 +803,8 @@ private struct SmartResultRow: View {
     /// The top score in this search. The ring shows each result against it, so equal
     /// results show equal rings and the best one reads 100.
     let best: Double
+    /// False when every result scored the same; then a ring would only repeat "100".
+    let ranked: Bool
     let action: () -> Void
     private var card: MemoryCard { MemoryReading.present(capture) }
 
@@ -831,7 +834,9 @@ private struct SmartResultRow: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    MatchRing(percent: matchPercent, tint: tint)
+                    if ranked {
+                        MatchRing(percent: matchPercent, tint: tint)
+                    }
                 }
             }
             .buttonStyle(DepthPressStyle())

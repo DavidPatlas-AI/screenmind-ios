@@ -200,12 +200,12 @@ actor SmartSearchEngine {
             for item in parsed {
                 if let found = item.variants.first(where: { titleTokens.contains($0) }) {
                     score += 4.5
-                    reasons.append(SmartReason(kind: .word, text: "„\(item.word)“ מופיע בכותרת"))
+                    reasons.append(SmartReason(kind: .word, text: "„\(SmartLexicon.displayForms(found).first ?? item.word)“ מופיע בכותרת"))
                     highlight.append(found)
                     mentioned.insert(item.word)
                 } else if let found = item.variants.first(where: { bodyTokens.contains($0) }) {
                     score += 3
-                    reasons.append(SmartReason(kind: .word, text: "„\(item.word)“ מופיע בטקסט שזוהה"))
+                    reasons.append(SmartReason(kind: .word, text: "„\(SmartLexicon.displayForms(found).first ?? item.word)“ מופיע בטקסט שזוהה"))
                     highlight.append(found)
                     mentioned.insert(item.word)
                 } else if let concept = item.concept,

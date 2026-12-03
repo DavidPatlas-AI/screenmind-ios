@@ -379,12 +379,11 @@ struct NeuralMap: View {
 
             ForEach(placed.filter { labels.contains($0.node.id) }, id: \.node.id) { item in
                 let hot = nodeHot(item.node)
-                Text(item.node.title)
+                Text(labelText(item.node))
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .frame(maxWidth: 96)
+                    .fixedSize()
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(Color.black.opacity(0.55), in: Capsule())
@@ -416,7 +415,7 @@ struct NeuralMap: View {
         let breathe = quiet ? 1 : 1 + 0.012 * sin(phase * 0.9)
         for lobe in [-1.0, 1.0] {
             let rect = lobeRect(lobe, size: size, scale: breathe)
-            let shell = Path(roundedRect: rect, cornerRadius: rect.width * 0.48)
+            let shell = Path(ellipseIn: rect)
             context.fill(shell, with: .radialGradient(
                 Gradient(colors: [Color(red: 0.45, green: 0.35, blue: 0.95).opacity(0.22 * Double(grown)), Color(red: 0.2, green: 0.15, blue: 0.5).opacity(0.06)]),
                 center: CGPoint(x: rect.midX, y: rect.midY), startRadius: 4, endRadius: rect.height * 0.6))
@@ -439,8 +438,8 @@ struct NeuralMap: View {
     }
 
     private func lobeRect(_ lobe: Double, size: CGSize, scale: Double = 1) -> CGRect {
-        let width = size.width * 0.44 * CGFloat(zoom) * CGFloat(scale)
-        let height = size.height * 0.86 * CGFloat(zoom) * CGFloat(scale)
+        let width = size.width * 0.47 * CGFloat(zoom) * CGFloat(scale)
+        let height = size.height * 0.92 * CGFloat(zoom) * CGFloat(scale)
         let gap = size.width * 0.012
         let centerX = size.width / 2 + CGFloat(lobe) * (width / 2 + gap)
         return CGRect(x: centerX - width / 2, y: size.height / 2 - height / 2, width: width, height: height)
@@ -467,7 +466,7 @@ struct NeuralMap: View {
         for (lobe, nodes) in [(1.0, right), (-1.0, left)] {
             let rect = lobeRect(lobe, size: size)
             for (slot, node) in nodes.enumerated() {
-                let radius = nodes.count <= 1 ? 0 : sqrt(Double(slot) / Double(nodes.count - 1)) * 0.36
+                let radius = nodes.count <= 1 ? 0 : sqrt(Double(slot) / Double(nodes.count - 1)) * 0.4
                 let angle = Double(slot) * 2.39996 + (lobe > 0 ? 0.4 : 2.8)
                 let drift = quiet ? 0 : sin(phase * 0.5 + Double(slot) * 1.3 + lobe) * 2.5
                 let point = CGPoint(
@@ -484,7 +483,7 @@ struct NeuralMap: View {
     /// Push icons apart so neither the icons nor their labels sit on top of each other.
     private func separate(_ items: [Placed], in size: CGSize) -> [Placed] {
         var points = items.map(\.point)
-        let minDist: CGFloat = 62
+        let minDist: CGFloat = 76
         let pad: CGFloat = 30
         for _ in 0..<10 {
             for i in points.indices {
@@ -508,6 +507,11 @@ struct NeuralMap: View {
         return zip(items, points).map { Placed(node: $0.node, point: $1, scale: $0.scale) }
     }
 
+    /// Long entity names (a product code, an address) are cut so a label stays the width of a word.
+    private func labelText(_ node: NeuralNode) -> String {
+        node.title.count > 16 ? String(node.title.prefix(15)) + "…" : node.title
+    }
+
     private func labelPoint(_ item: Placed) -> CGPoint {
         let side = (item.node.kind == .topic || item.node.kind == .today ? 50 : 38) * item.scale
         return CGPoint(x: item.point.x, y: item.point.y + side / 2 + 10)
@@ -524,7 +528,7 @@ struct NeuralMap: View {
         var shown: Set<String> = []
         for item in ranked {
             let point = labelPoint(item)
-            let width = min(110, CGFloat(item.node.title.count) * 6.5 + 16)
+            let width = CGFloat(labelText(item.node).count) * 6.8 + 18
             let rect = CGRect(x: point.x - width / 2, y: point.y - 9, width: width, height: 18)
             let icons = placed.filter { $0.node.id != item.node.id }.map { other -> CGRect in
                 let side: CGFloat = (other.node.kind == .topic || other.node.kind == .today ? 50 : 38) * other.scale
