@@ -57,7 +57,7 @@ struct ScreenTitle: View {
         HStack(spacing: 0) {
             Text(text)
                 .font(.system(size: size, weight: .heavy))
-                .foregroundStyle(NativeTheme.title)
+                .foregroundStyle(Color.white)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
@@ -73,9 +73,9 @@ struct AuroraField: View {
     var body: some View {
         ZStack(alignment: .top) {
             NativeTheme.canvas
-            blob(Color(red: 0.486, green: 0.227, blue: 0.929), opacity: 0.95, size: 520, x: drift ? 70 : -90, y: drift ? -20 : 30)
-            blob(Color(red: 0.055, green: 0.647, blue: 0.643), opacity: 0.75, size: 440, x: drift ? -120 : 110, y: drift ? 90 : 10)
-            blob(Color(red: 0.925, green: 0.227, blue: 0.549), opacity: 0.55, size: 380, x: drift ? 40 : -30, y: drift ? 150 : 70)
+            blob(Color(red: 0.10, green: 0.16, blue: 0.40), opacity: 0.95, size: 520, x: drift ? 80 : 40, y: drift ? -80 : -40)
+            blob(Color(red: 0.16, green: 0.08, blue: 0.34), opacity: 0.8, size: 440, x: drift ? -140 : -90, y: drift ? 80 : 30)
+            blob(Color(red: 0.12, green: 0.45, blue: 0.85), opacity: 0.28, size: 300, x: drift ? 20 : -10, y: drift ? 160 : 120)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)

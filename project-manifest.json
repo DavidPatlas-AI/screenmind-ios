@@ -51,6 +51,7 @@
     "ScreenMind/DepthTimeline.swift",
     "ScreenMind/SmartSearch.swift",
     "ScreenMind/TodayBridge.swift",
+    "ScreenMind/NeuralGraph.swift",
     "Shared/TodaySnapshot.swift"
   ],
   "shareFiles": [

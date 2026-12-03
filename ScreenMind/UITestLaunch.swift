@@ -94,6 +94,10 @@ enum UITestLaunch {
             samples.append(Sample(title: name, text: name))
         }
         samples.append(Sample(title: "בלי טקסט", text: ""))
+        samples.append(Sample(title: "דירת דיזנגוף", text: "דירה להשכרה\nרחוב דיזנגוף 42 תל אביב\n3 חדרים\nסה\"כ ₪6800\n14.11.2026"))
+        samples.append(Sample(title: "אוזניות", text: "מוצר Sony WH-1000XM5\nמחיר\nסה\"כ ₪749\n24.10.2026"))
+        samples.append(Sample(title: "השוואת אוזניות", text: "מוצר Sony WH-1000XM5\nמחיר ירד\nסה\"כ ₪879\n14.11.2026"))
+        samples.append(Sample(title: "קבלה ממלון", text: "קבלה\nמלון דן\nסה\"כ ₪2400\n14.11.2026\nרחוב הנמל"))
         samples.append(Sample(title: "עוגת שוקולד", text: "מתכון לעוגת שמרים עם שוקולד\n40 דקות\nבצק שמרים ומלית שוקולד"))
         for (index, sample) in samples.enumerated() {
             let saved = try vault.save(data: png(index: index), name: "seed-\(index).png", photoIdentifier: nil, source: "uitest")

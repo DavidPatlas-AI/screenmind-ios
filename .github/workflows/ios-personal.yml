@@ -40,6 +40,7 @@ on:
       - feature/innovation-wave
       - redesign/calm-rembloom
       - redesign/aurora-dark
+      - redesign/rembloom-v3
 permissions:
   contents: read
 concurrency:

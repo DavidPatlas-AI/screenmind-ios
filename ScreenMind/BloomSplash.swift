@@ -25,6 +25,7 @@ struct BloomSplash: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.colorScheme) private var scheme
     @State private var visible = true
+    @State private var formed = false
 
     private var mode: BloomSplashGate.Mode {
         BloomSplashGate.mode(
@@ -37,34 +38,43 @@ struct BloomSplash: View {
     var body: some View {
         if visible, mode != .hidden {
             ZStack {
-                AuroraField().ignoresSafeArea()
-                VStack(spacing: 28) {
-                    Spacer(minLength: 24)
-                    Group {
-                        if mode == .still {
-                            Image("BloomSplashStill")
-                                .resizable()
-                                .scaledToFit()
-                                .onAppear {
-                                    guard !ProcessInfo.processInfo.arguments.contains("-UITestSplash") else { return }
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { dismiss() }
-                                }
-                        } else if let url = videoURL {
-                            BloomPlayer(url: url, onEnd: dismiss)
-                                .aspectRatio(1, contentMode: .fit)
-                        }
-                    }
-                    .frame(maxWidth: 220)
+                Color(red: 0.016, green: 0.024, blue: 0.051).ignoresSafeArea()
+                RadialGradient(colors: [Color(red: 0.35, green: 0.75, blue: 1).opacity(formed ? 0.45 : 0.9), .clear], center: .center, startRadius: 10, endRadius: 280)
+                    .ignoresSafeArea()
+                splashRays
+                Image(formed ? "V3Gem" : "V3GemForming")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: formed ? 280 : 210)
+                    .scaleEffect(formed ? 1 : 0.35)
+                    .blur(radius: formed ? 0 : 6)
+                    .shadow(color: Color(red: 0.35, green: 0.7, blue: 1).opacity(0.55), radius: 40)
                     .accessibilityHidden(true)
-                    Text("הצילומים ששמרת, מסודרים וניתנים לחיפוש במכשיר.")
-                        .font(.body)
-                        .foregroundStyle(NativeTheme.ink)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
+                VStack(spacing: 10) {
+                    Spacer()
+                    Text("REMBLOOM")
+                        .font(.system(size: 34, weight: .heavy))
+                        .tracking(6)
+                        .foregroundStyle(LinearGradient(colors: [.white, Color(red: 0.66, green: 0.85, blue: 1)], startPoint: .top, endPoint: .bottom))
+                        .opacity(formed ? 1 : 0.2)
+                    Text("כל מה ששמרת, מסודר ומובן.")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.white.opacity(0.72))
+                        .opacity(formed ? 1 : 0)
                     Button("דלג על הפתיח", action: dismiss)
                         .buttonStyle(.bordered)
-                        .tint(NativeTheme.accent)
-                    Spacer(minLength: 24)
+                        .tint(NativeTheme.lime)
+                        .padding(.bottom, 36)
+                }
+            }
+            .onAppear {
+                if mode == .still || MotionGate.quiet {
+                    formed = true
+                    guard !ProcessInfo.processInfo.arguments.contains("-UITestSplash") else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { dismiss() }
+                } else {
+                    withAnimation(.easeOut(duration: 1.5)) { formed = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { dismiss() }
                 }
             }
             .accessibilityElement(children: .contain)
@@ -74,6 +84,20 @@ struct BloomSplash: View {
                 if mode == .video, videoURL == nil { dismiss() }
             }
         }
+    }
+
+    private var splashRays: some View {
+        ZStack {
+            ForEach(0..<16, id: \.self) { index in
+                Rectangle()
+                    .fill(LinearGradient(colors: [Color.white.opacity(formed ? 0.45 : 0), .clear], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 180, height: 1.2)
+                    .offset(x: 120)
+                    .rotationEffect(.degrees(Double(index) * 22.5 + (formed ? 8 : 0)))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var videoURL: URL? {
