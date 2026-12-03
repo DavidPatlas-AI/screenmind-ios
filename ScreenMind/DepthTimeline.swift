@@ -99,7 +99,7 @@ struct DepthTimelineView: View {
                 depthStack(items: items, months: months)
             }
         }
-        .background(NativeTheme.canvas)
+        .atmosphere()
         .navigationTitle("ציר הזמן")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedID) { id in
@@ -177,7 +177,7 @@ struct DepthTimelineView: View {
     private func header(_ capture: Capture, index: Int, total: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(capture.sourceDate.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
-                .font(.title3.bold())
+                .font(BrandFont.display(26, relativeTo: .title2))
                 .foregroundStyle(NativeTheme.ink)
                 .contentTransition(.numericText())
             Text("\(index + 1) מתוך \(total) · החלק למעלה כדי לחזור אחורה בזמן")
@@ -273,8 +273,9 @@ private struct MonthScrubber: View {
                 HStack(alignment: .bottom, spacing: 3) {
                     ForEach(Array(months.enumerated().reversed()), id: \.element.id) { index, month in
                         Capsule()
-                            .fill(index == current ? NativeTheme.accent : NativeTheme.accent.opacity(0.3))
-                            .frame(height: index == current ? 24 : 8 + min(14, CGFloat(month.count) * 1.5))
+                            .fill(index == current ? NativeTheme.accent : NativeTheme.ink.opacity(0.28))
+                            .frame(width: index == current ? 6 : 3, height: index == current ? 26 : 8 + min(14, CGFloat(month.count) * 1.5))
+                            .shadow(color: index == current ? NativeTheme.accent.opacity(0.6) : .clear, radius: 6)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -339,7 +340,7 @@ private struct FlatTimeline: View {
                                 .foregroundStyle(NativeTheme.ink)
                                 .padding(.vertical, 6)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(NativeTheme.canvas)
+                                .background(.ultraThinMaterial)
                                 .accessibilityAddTraits(.isHeader)
                                 .id(month.id)
                         }

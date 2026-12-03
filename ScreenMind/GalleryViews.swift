@@ -87,7 +87,7 @@ struct MemoryGallery: View {
             }
             .padding(20)
         }
-        .background(NativeTheme.canvas)
+        .atmosphere()
         .accessibilityIdentifier("home.gallery")
         .navigationDestination(item: $openedID) { id in
             CaptureDetail(id: id, hero: id == visible.first?.id ? hero : nil, onAsk: { question in
@@ -369,8 +369,8 @@ struct AskMemoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ScreenTitle(text: "המוח")
                 if library.active.isEmpty {
+                    ScreenTitle(text: "המוח")
                     BloomEmpty(symbol: "sparkles")
                     ContentUnavailableView {
                         Label("המוח מתמלא מצילומים.", systemImage: "sparkles")
@@ -383,30 +383,48 @@ struct AskMemoryView: View {
                         total: library.active.count,
                         onSelect: onOpenTopic
                     )
-                    ChipWrap(rtl: layoutDirection == .rightToLeft) {
-                        ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
-                            Button { ask(suggestion) } label: {
-                                Text(suggestion).lineLimit(2).multilineTextAlignment(.center)
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(NativeTheme.accent)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                    Button { ask(Self.smartExample) } label: {
-                        Label {
-                            Text("נסה חיפוש חופשי: „\(Self.smartExample)“")
-                                .multilineTextAlignment(.leading)
-                        } icon: {
-                            Image(systemName: "sparkle.magnifyingglass")
-                        }
-                        .font(.subheadline.weight(.medium))
+                    Text("שאל את הגן")
+                        .font(BrandFont.display(24, relativeTo: .title2))
                         .foregroundStyle(NativeTheme.ink)
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .liquidGlass(cornerRadius: 16, tint: NativeTheme.accent, interactive: true)
+                        .padding(.top, 6)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(MemoryAsk.suggestions(for: library.captures), id: \.self) { suggestion in
+                                Button { ask(suggestion) } label: {
+                                    Text(suggestion)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(NativeTheme.ink)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 14)
+                                        .frame(minHeight: 40)
+                                        .liquidGlassCapsule(interactive: true)
+                                }
+                                .buttonStyle(DepthPressStyle())
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    Button { ask(Self.smartExample) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkle.magnifyingglass")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(NativeTheme.accent)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("חיפוש חופשי, במילים שלך")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(NativeTheme.accent)
+                                Text("„\(Self.smartExample)“")
+                                    .font(.subheadline)
+                                    .foregroundStyle(NativeTheme.ink)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                        .liquidGlass(cornerRadius: 20, tint: NativeTheme.accent, interactive: true)
                     }
                     .buttonStyle(DepthPressStyle())
+                    .accessibilityLabel("נסה חיפוש חופשי: \(Self.smartExample)")
                     .accessibilityIdentifier("ask.smartExample")
                     ForEach(turns) { turn in
                         Text(turn.question)
@@ -461,7 +479,7 @@ struct AskMemoryView: View {
             .padding(20)
             .padding(.bottom, 12)
         }
-        .background(NativeTheme.canvas)
+        .atmosphere()
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 10) {
                 TextField("שאל או חפש חופשי…", text: $question)
@@ -683,7 +701,7 @@ struct CollectionsGalleryView: View {
             }
             .padding(20)
         }
-        .background(NativeTheme.canvas)
+        .atmosphere()
         .background {
             NavigationLink(isActive: Binding(get: { route != nil }, set: { if !$0 { route = nil } })) {
                 TopicGallery(name: route ?? "", items: topics.first { $0.name == route }?.items ?? [], open: open)
@@ -738,7 +756,7 @@ private struct TopicGallery: View {
             }
             .padding(16)
         }
-        .background(NativeTheme.canvas)
+        .atmosphere()
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("topic.gallery")
@@ -802,7 +820,7 @@ struct TodayMemoryView: View {
             }
             .padding(20)
         }
-        .background(NativeTheme.canvas)
+        .atmosphere()
     }
 
     private func actionCard(_ capture: Capture, _ action: SuggestedAction) -> some View {

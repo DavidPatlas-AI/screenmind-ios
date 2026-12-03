@@ -42,11 +42,11 @@ enum HeroID {
 
 struct ScreenTitle: View {
     var text: String
-    @ScaledMetric(relativeTo: .largeTitle) private var size = 40
+    @ScaledMetric(relativeTo: .largeTitle) private var size = 44
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .bold))
+            .font(BrandFont.display(size))
             .foregroundStyle(NativeTheme.ink)
             .lineLimit(2)
             .minimumScaleFactor(0.7)
