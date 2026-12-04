@@ -131,7 +131,11 @@ struct CaptureDetail: View {
                             Label {
                                 Text(capture.isFavorite ? "הסר ממועדפים" : "הוסף למועדפים")
                             } icon: {
-                                BloomGlyph(name: "IconFavorite", side: 22).opacity(capture.isFavorite ? 1 : 0.45)
+                                // Off: a grey outline of the star. On: full color with a glow, so the state reads at a glance.
+                                BloomGlyph(name: "IconFavorite", side: 22)
+                                    .grayscale(capture.isFavorite ? 0 : 1)
+                                    .opacity(capture.isFavorite ? 1 : 0.4)
+                                    .shadow(color: capture.isFavorite ? NativeTheme.lime.opacity(0.7) : .clear, radius: 6)
                             }
                         }
                         .sensoryFeedback(.impact(weight: .light), trigger: capture.isFavorite)
