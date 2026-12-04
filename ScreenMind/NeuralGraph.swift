@@ -146,8 +146,10 @@ enum NeuralGraph {
                 nodeID: model.nodes.first { $0.id == "cat:מתכונים" }?.id,
                 icon: "V3IconChocolate",
                 red: 1, green: 0.60, blue: 0.38,
-                title: chocolate.isEmpty ? "יש לך \(recipes.count) מתכונים" : "יש לך \(chocolate.count) מתכונים עם שוקולד",
-                subtitle: "מתוך \(recipes.count) מתכונים ששמרת. אפשר לאחד אותם לרשימה.",
+                title: chocolate.isEmpty
+                    ? (recipes.count == 1 ? "יש לך מתכון אחד" : "יש לך \(recipes.count) מתכונים")
+                    : (chocolate.count == 1 ? "יש לך מתכון אחד עם שוקולד" : "יש לך \(chocolate.count) מתכונים עם שוקולד"),
+                subtitle: recipes.count == 1 ? "אפשר להפוך אותו לרשימת קניות." : "מתוך \(recipes.count) מתכונים ששמרת. אפשר לאחד אותם לרשימה.",
                 primary: "צור רשימה",
                 secondary: "אחר כך"
             ))
@@ -159,9 +161,9 @@ enum NeuralGraph {
             rows.append(BrainInsightCard(
                 id: "price",
                 nodeID: price.flatMap { fact in model.nodes.first { $0.id == "price:\(fact.value)" }?.id } ?? model.nodes.first { $0.kind == .price }?.id,
-                icon: "V3IconHeadphones",
+                icon: "V3IconTag",
                 red: 0.84, green: 1, blue: 0.24,
-                title: "נשמרו \(priced.count) מחירים",
+                title: priced.count == 1 ? "נשמר מחיר אחד" : "נשמרו \(priced.count) מחירים",
                 subtitle: "\(sample.1.title)" + (price.map { " · \($0.raw)" } ?? ""),
                 primary: nil,
                 secondary: nil
@@ -175,7 +177,7 @@ enum NeuralGraph {
                 nodeID: model.nodes.first { $0.id == "cat:דירות" }?.id,
                 icon: "V3IconApartments",
                 red: 0.31, green: 0.85, blue: 1,
-                title: "\(homes.count) דירות שמורות",
+                title: homes.count == 1 ? "דירה אחת שמורה" : "\(homes.count) דירות שמורות",
                 subtitle: homes.prefix(2).map(\.1.title).joined(separator: " · "),
                 primary: nil,
                 secondary: nil
@@ -190,7 +192,7 @@ enum NeuralGraph {
                 nodeID: model.nodes.first { $0.id == "cat:קבלות" }?.id,
                 icon: "V3IconReceipt",
                 red: 1, green: 0.85, blue: 0.29,
-                title: "\(receipts.count) קבלות מחכות",
+                title: receipts.count == 1 ? "קבלה אחת מחכה" : "\(receipts.count) קבלות מחכות",
                 subtitle: price.map { "סכום שזוהה: \($0.raw)" } ?? "אפשר לחזור אליהן מהאוסף.",
                 primary: "פתח",
                 secondary: "אחר כך"
@@ -204,7 +206,7 @@ enum NeuralGraph {
                 nodeID: model.nodes.first { $0.id == "today" }?.id,
                 icon: "V3IconBell",
                 red: 1, green: 0.37, blue: 0.78,
-                title: "\(open) דברים שעוד לא טיפלת בהם",
+                title: open == 1 ? "דבר אחד שעוד לא טיפלת בו" : "\(open) דברים שעוד לא טיפלת בהם",
                 subtitle: "תזכורות ופריטים שלא נפתחו לאחרונה.",
                 primary: nil,
                 secondary: nil
@@ -377,7 +379,7 @@ struct NeuralMap: View {
                 .allowsHitTesting(false)
             }
 
-            ForEach(placed.filter { labels.contains($0.node.id) }, id: \.node.id) { item in
+            ForEach(placed.filter { labels[$0.node.id] != nil }, id: \.node.id) { item in
                 let hot = nodeHot(item.node)
                 Text(labelText(item.node))
                     .font(.system(size: 11, weight: .bold))
@@ -388,7 +390,7 @@ struct NeuralMap: View {
                     .padding(.vertical, 3)
                     .background(Color.black.opacity(0.55), in: Capsule())
                     .overlay(Capsule().strokeBorder(item.node.tint.opacity(0.5), lineWidth: 0.8))
-                    .position(labelPoint(item))
+                    .position(labels[item.node.id] ?? labelPoint(item))
                     .opacity(Double(grown) * (hot ? 1 : 0.45))
                     .allowsHitTesting(false)
             }
@@ -518,27 +520,30 @@ struct NeuralMap: View {
     }
 
     /// Every node gets a label unless it would collide with a more important one.
-    private func visibleLabels(_ placed: [Placed]) -> Set<String> {
+    private func visibleLabels(_ placed: [Placed]) -> [String: CGPoint] {
         let ranked = placed.sorted { lhs, rhs in
             let l = nodeHot(lhs.node), r = nodeHot(rhs.node)
             if l != r { return l }
             return lhs.node.count > rhs.node.count
         }
         var taken: [CGRect] = []
-        var shown: Set<String> = []
+        var shown: [String: CGPoint] = [:]
         for item in ranked {
-            let point = labelPoint(item)
             let width = CGFloat(labelText(item.node).count) * 6.8 + 18
-            let rect = CGRect(x: point.x - width / 2, y: point.y - 9, width: width, height: 18)
             let icons = placed.filter { $0.node.id != item.node.id }.map { other -> CGRect in
                 let side: CGFloat = (other.node.kind == .topic || other.node.kind == .today ? 50 : 38) * other.scale
                 return CGRect(x: other.point.x - side / 2, y: other.point.y - side / 2, width: side, height: side)
             }
-            if taken.contains(where: { $0.intersects(rect) }) || icons.contains(where: { $0.insetBy(dx: 6, dy: 6).intersects(rect) }) {
-                if focusID != item.node.id { continue }
+            let side: CGFloat = (item.node.kind == .topic || item.node.kind == .today ? 50 : 38) * item.scale
+            let below = labelPoint(item)
+            let above = CGPoint(x: item.point.x, y: item.point.y - side / 2 - 10)
+            let free = [below, above].first { point in
+                let rect = CGRect(x: point.x - width / 2, y: point.y - 9, width: width, height: 18)
+                return !taken.contains(where: { $0.intersects(rect) }) && !icons.contains(where: { $0.insetBy(dx: 6, dy: 6).intersects(rect) })
             }
-            taken.append(rect)
-            shown.insert(item.node.id)
+            guard let spot = free ?? (focusID == item.node.id ? below : nil) else { continue }
+            taken.append(CGRect(x: spot.x - width / 2, y: spot.y - 9, width: width, height: 18))
+            shown[item.node.id] = spot
         }
         return shown
     }
