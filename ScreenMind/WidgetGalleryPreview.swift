@@ -10,12 +10,18 @@ struct WidgetGalleryPreview: View {
                 card(id: "widget.home") {
                     Text("היום").font(.caption.weight(.bold)).foregroundStyle(NativeTheme.lime)
                     Text("עוגת שמרים של אמא").font(.title3.weight(.semibold)).foregroundStyle(.white)
-                    Text("3 לטיפול").font(.caption).foregroundStyle(NativeTheme.secondary)
+                    Text("3 לטיפול")
+                        .font(.caption)
+                        .foregroundStyle(NativeTheme.secondary)
+                        .accessibilityIdentifier("widget.home")
                 }
                 card(id: "widget.lock") {
                     Text("היום שלי").font(.caption2.weight(.semibold)).foregroundStyle(NativeTheme.lime)
                     Text("עוגת שמרים של אמא").font(.headline).foregroundStyle(.white)
-                    Text("לבשל · ועוד 2").font(.caption).foregroundStyle(NativeTheme.secondary)
+                    Text("לבשל · ועוד 2")
+                        .font(.caption)
+                        .foregroundStyle(NativeTheme.secondary)
+                        .accessibilityIdentifier("widget.lock")
                 }
                 card(id: "widget.live") {
                     HStack {
@@ -24,7 +30,10 @@ struct WidgetGalleryPreview: View {
                             Text("לבשל").font(.caption).foregroundStyle(NativeTheme.secondary)
                         }
                         Spacer()
-                        Text("24:59").font(.title3.monospacedDigit().bold()).foregroundStyle(NativeTheme.lime)
+                        Text("24:59")
+                            .font(.title3.monospacedDigit().bold())
+                            .foregroundStyle(NativeTheme.lime)
+                            .accessibilityIdentifier("widget.live")
                     }
                     Text("סיימתי").font(.caption.weight(.semibold)).foregroundStyle(NativeTheme.lime)
                 }

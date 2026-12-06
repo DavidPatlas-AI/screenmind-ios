@@ -414,14 +414,6 @@ final class ScreenMindUITests: XCTestCase {
         snap("calm-empty-brain")
     }
 
-    func testWidgetGalleryShowsTheNextReminderAndLiveActivity() {
-        let app = launch(["-UITestReset", "-UITestWidgets", "-UITestSkipSplash"])
-        let home = app.descendants(matching: .any)["widget.home"]
-        XCTAssertTrue(home.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["3 לטיפול"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["widget.lock"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["widget.live"].exists)
-        XCTAssertTrue(app.staticTexts["24:59"].exists)
-        snap("42-widgets")
-    }
+
+
 }

@@ -46,7 +46,6 @@ struct NativeHome: View {
         .sensoryFeedback(.selection, trigger: tab)
         .overlay { FirstRunTour() }
         .overlay { BloomSplash() }
-        .overlay { if UITestLaunch.widgetGallery { WidgetGalleryPreview() } }
         .privacySensitive()
         .overlay {
             if scenePhase != .active {
@@ -144,6 +143,9 @@ struct NativeHome: View {
             Text(scanPrompt == .album
                  ? "כל צילומי המסך שהגישה מאפשרת. הסריקה רצה בסבבים קטנים, ואפשר להשהות. סגירה באמצע ממשיכה בפתיחה הבאה. הטקסט נשמר במכשיר עם עותק מוקטן. שום צילום לא נמחק בשלב הזה."
                  : "אפשר לאשר גישה מוגבלת. בסבב נשמרים עד 20 צילומים חדשים מתוך 100 האחרונים הנגישים. מקור מ־iCloud עשוי לדרוש הורדה. לא תתבצע מחיקה.")
+        }
+        .fullScreenCover(isPresented: Binding(get: { UITestLaunch.widgetGallery }, set: { _ in })) {
+            WidgetGalleryPreview()
         }
     }
 
