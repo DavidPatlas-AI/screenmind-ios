@@ -62,7 +62,20 @@ Commit message starts with `Phase 4:`. Do not redo this.
 - App Intents live in the main app only (`ScreenMind/RembloomIntents.swift`): `Ask Rembloom`, `Save last screenshot`, `What's due today`. `RembloomAppShortcuts` registers the three phrases. There is no Intents extension.
 - Ask and due-today read the vault on device (`MemoryAsk`, `TodayBoard`, tasks due today). Save last screenshot asks for Photos and writes the newest screenshot through `Vault`.
 - The existing Share extension also accepts an http(s) URL or plain text that contains one. It draws a still card, stores it in the App Group vault, and skips the Photos-delete step when there is no photo. `Shared/ShareIntake.swift` is the pure part the unit tests call.
+- An App Shortcut phrase cannot take a free-text parameter. `79aa639` says `Ask \(.applicationName)` and Siri asks for the question afterwards. `4932dd2` lets the share-card test throw.
 
-## Left after phase 4
+Phase 4 head is `4932dd2`. Swift checks run 47647443113 and pull request run 47647448253 are green. iPhone 12 simulator run 47647443100 is green. Personal IPA run 47647443202 is green. SHA-256 `97086b86dbf85c2aaca4a7a1453e507cfdc6891b7c438d0d919a8a716a59b5eb`. That IPA is still the main app only. Phase 5 embeds the two extensions.
 
-Phases 5–6: keep Share plus the widget/Live Activity extension and embed both in the unsigned personal IPA (no third extension), batched screenshot import with a growing gem, and a 5,000-item graph performance test. Frame rate on a device is still unmeasured. Sideloadly: a free Apple ID allows few App IDs a week, so the personal build must stay at the main app plus at most the Share and Widget extensions.
+## Phase 5 — widgets, Live Activity, personal IPA
+
+Commit message starts with `Phase 5:`. Do not redo this. Do not add a third extension.
+
+- One widget extension (`RembloomWidgets`) already hosts the home and lock widget and the Live Activity. The home widget shows the next item and `N לטיפול`. The lock families show the next title and the remaining count. `NSSupportsLiveActivities` is set on the widget plist as well as the app.
+- `ספירה` on the first Today row starts a 25-minute Live Activity when activities are allowed. UI tests hide that button so the Today layout stays still.
+- `-UITestWidgets` shows `WidgetGalleryPreview` and snaps `42-widgets` (home card, lock card, countdown `24:59`). XCUITest cannot open the SpringBoard widget, so this is the simulator proof of that layout.
+- The personal generator keeps Share and Widgets embedded. Bundle ids are `app.screenmind.next.personal`, `.personal.share`, and `.personal.widgets`. Entitlements still request `group.app.screenmind.next`. `scripts/build-personal-ipa.sh` requires exactly those two appex files.
+- Sideloadly / AltStore: a free Apple ID allows few App IDs a week and the install expires in 7 days. Use the same Apple ID for updates. The free account may refuse the App Group; without it the share extension and the widget cannot see the vault. Do not add another extension to work around that. The Hebrew notes are in `INSTALL-IPHONE-WINDOWS.md`.
+
+## Left after phase 5
+
+Phase 6: the album scan is already a resumable batch of 4 with OCR in `Task.detached`. Still to land: the home gem grows while that scan runs, and a performance test that builds the neural graph for 5,000 synthetic captures and records time and resident memory. Frame rate on a device is still unmeasured.

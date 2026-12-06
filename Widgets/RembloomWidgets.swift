@@ -186,7 +186,7 @@ struct TodayWidgetView: View {
                 Text(first.title)
                     .font(.headline)
                     .lineLimit(2)
-                Text(first.detail)
+                Text(items.count > 1 ? "\(items.count) לטיפול" : first.detail)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -212,7 +212,7 @@ struct TodayWidgetView: View {
                 Image(systemName: "sun.max.fill").foregroundStyle(WidgetTheme.accent)
                 Text("מה עושים היום").font(.subheadline.weight(.bold))
                 Spacer(minLength: 0)
-                Text("\(entry.snapshot.total) זיכרונות").font(.caption2).foregroundStyle(.secondary)
+                Text("\(items.count) לטיפול").font(.caption2).foregroundStyle(.secondary)
             }
             if items.isEmpty {
                 Spacer(minLength: 0)

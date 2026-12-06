@@ -1243,7 +1243,19 @@ struct TodayMemoryView: View {
                         onDone: {
                             library.update(row.capture.id) { MemoryCorrections.setAction(&$0, id: row.action.id, status: .completed) }
                             note = "בוצע."
-                        }
+                        },
+                        onRemind: index == 0 && LiveReminder.available && !MotionGate.uiTest ? {
+                            let item = TodayItem(
+                                id: row.id, captureID: row.capture.id, actionID: row.action.id, kind: .task,
+                                title: MemoryReading.present(row.capture).title, detail: row.action.title, dueAt: row.action.dueAt
+                            )
+                            do {
+                                try LiveReminder.start(item, minutes: 25)
+                                note = "הספירה רצה על מסך הנעילה."
+                            } catch {
+                                note = error.localizedDescription
+                            }
+                        } : nil
                     )
                     .riseIn(index: index)
                 }
@@ -1360,7 +1372,8 @@ struct TodayMemoryView: View {
         done: String,
         onOpen: @escaping () -> Void,
         onLater: @escaping () -> Void,
-        onDone: @escaping () -> Void
+        onDone: @escaping () -> Void,
+        onRemind: (() -> Void)? = nil
     ) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 10) {
@@ -1394,6 +1407,12 @@ struct TodayMemoryView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
                     .tint(NativeTheme.secondary)
+                if let onRemind {
+                    Button("ספירה", action: onRemind)
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .accessibilityIdentifier("today.live")
+                }
                 Button(action: onDone) {
                     Image(systemName: "checkmark.circle")
                         .font(.title3)

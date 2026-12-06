@@ -46,6 +46,7 @@ struct NativeHome: View {
         .sensoryFeedback(.selection, trigger: tab)
         .overlay { FirstRunTour() }
         .overlay { BloomSplash() }
+        .overlay { if UITestLaunch.widgetGallery { WidgetGalleryPreview() } }
         .privacySensitive()
         .overlay {
             if scenePhase != .active {

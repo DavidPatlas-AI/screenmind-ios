@@ -47,6 +47,15 @@ enum UITestLaunch {
         #endif
     }
 
+    /// Shows the home widget, lock widget, and Live Activity together for a simulator snap.
+    static var widgetGallery: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-UITestWidgets")
+        #else
+        false
+        #endif
+    }
+
     /// UI tests that opt into a fake Grok answer. Every other UI launch forces the provider off
     /// so a previous test cannot leave a cloud key active.
     static func configureCloudForTests() {
