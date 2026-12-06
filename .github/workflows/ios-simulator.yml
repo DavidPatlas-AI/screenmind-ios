@@ -10,6 +10,7 @@ on:
       - redesign/calm-rembloom
       - redesign/aurora-dark
       - redesign/rembloom-v3
+      - claude-handoff/v3-continue
 
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
         run: python3 -B scripts/test_select_simulator.py
       - name: Build and run unit tests and XCUITests on a recent iPhone simulator
         env:
-          SCREENMIND_PHONE: ${{ (github.ref_name == 'redesign/calm-rembloom' || github.ref_name == 'redesign/aurora-dark' || github.ref_name == 'redesign/rembloom-v3') && '12' || '' }}
+          SCREENMIND_PHONE: ${{ (github.ref_name == 'redesign/calm-rembloom' || github.ref_name == 'redesign/aurora-dark' || github.ref_name == 'redesign/rembloom-v3' || github.ref_name == 'claude-handoff/v3-continue') && '12' || '' }}
         run: bash scripts/ci-simulator.sh
       - name: Upload simulator screenshots
         if: always()

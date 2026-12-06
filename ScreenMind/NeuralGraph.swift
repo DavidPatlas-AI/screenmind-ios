@@ -287,6 +287,8 @@ struct NeuralMap: View {
     var onReset: () -> Void = {}
     @State private var zoom: CGFloat = 1
     @State private var settledZoom: CGFloat = 1
+    @State private var yaw: Double = 0
+    @State private var dragYaw: Double = 0
     @State private var grown: CGFloat = MotionGate.quiet ? 1 : 0
 
     var body: some View {
@@ -296,29 +298,48 @@ struct NeuralMap: View {
                 if quiet {
                     stage(size: proxy.size, phase: 0, quiet: true)
                 } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
+                    TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: false)) { timeline in
                         stage(size: proxy.size, phase: timeline.date.timeIntervalSinceReferenceDate, quiet: false)
                     }
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 8).onChanged { value in
+                        dragYaw = Double(value.translation.width) / 140
+                    }.onEnded { value in
+                        yaw += Double(value.translation.width) / 140
+                        dragYaw = 0
+                    })
+                    .simultaneousGesture(MagnificationGesture()
+                        .onChanged { value in zoom = min(1.6, max(0.8, settledZoom * value)) }
+                        .onEnded { _ in settledZoom = zoom })
+                    .simultaneousGesture(SpatialTapGesture().onEnded { value in
+                        let placed = layout(size: proxy.size, phase: 0, quiet: true)
+                        if let hit = placed.min(by: { distance($0.point, value.location) < distance($1.point, value.location) }),
+                           distance(hit.point, value.location) < 44 {
+                            onFocus(hit.node)
+                        } else if focusID != nil {
+                            onReset()
+                        }
+                    })
+                    .simultaneousGesture(TapGesture(count: 2).onEnded {
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+                            yaw = 0
+                            dragYaw = 0
+                            zoom = 1
+                            settledZoom = 1
+                        }
+                        onReset()
+                    })
                 }
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(MagnificationGesture()
-                .onChanged { value in zoom = min(1.6, max(0.8, settledZoom * value)) }
-                .onEnded { _ in settledZoom = zoom })
-            .simultaneousGesture(SpatialTapGesture().onEnded { value in
-                let placed = layout(size: proxy.size, phase: 0, quiet: true)
-                if let hit = placed.min(by: { distance($0.point, value.location) < distance($1.point, value.location) }),
-                   distance(hit.point, value.location) < 44 {
-                    onFocus(hit.node)
-                } else if focusID != nil {
-                    onReset()
-                }
-            })
         }
         .overlay {
             if model.nodes.isEmpty {
                 Text("המוח מתמלא מצילומים.")
                     .font(.body)
+                    .foregroundStyle(NativeTheme.secondary)
+            } else if !needle.isEmpty && !model.nodes.contains(where: matches) {
+                Text("אין התאמה במפה")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(NativeTheme.secondary)
             }
         }
@@ -369,7 +390,6 @@ struct NeuralMap: View {
                     Circle()
                         .fill(item.node.tint.opacity(hot ? 0.34 : 0.08))
                         .overlay(Circle().strokeBorder(item.node.tint.opacity(hot ? 0.9 : 0.2), lineWidth: 1.2))
-                        .shadow(color: item.node.tint.opacity(hot ? 0.6 : 0), radius: 10)
                     Image(item.node.icon).resizable().scaledToFit().padding(side * 0.17)
                 }
                 .frame(width: side, height: side)
@@ -440,8 +460,9 @@ struct NeuralMap: View {
     }
 
     private func lobeRect(_ lobe: Double, size: CGSize, scale: Double = 1) -> CGRect {
-        let width = size.width * 0.47 * CGFloat(zoom) * CGFloat(scale)
-        let height = size.height * 0.92 * CGFloat(zoom) * CGFloat(scale)
+        let few = model.nodes.count < 4
+        let width = size.width * (few ? 0.32 : 0.47) * CGFloat(zoom) * CGFloat(scale)
+        let height = size.height * (few ? 0.62 : 0.86) * CGFloat(zoom) * CGFloat(scale)
         let gap = size.width * 0.012
         let centerX = size.width / 2 + CGFloat(lobe) * (width / 2 + gap)
         return CGRect(x: centerX - width / 2, y: size.height / 2 - height / 2, width: width, height: height)
@@ -471,10 +492,11 @@ struct NeuralMap: View {
                 let radius = nodes.count <= 1 ? 0 : sqrt(Double(slot) / Double(nodes.count - 1)) * 0.4
                 let angle = Double(slot) * 2.39996 + (lobe > 0 ? 0.4 : 2.8)
                 let drift = quiet ? 0 : sin(phase * 0.5 + Double(slot) * 1.3 + lobe) * 2.5
-                let point = CGPoint(
-                    x: rect.midX + CGFloat(cos(angle) * radius) * rect.width * 1.1 + CGFloat(drift),
-                    y: rect.midY + CGFloat(sin(angle) * radius) * rect.height + CGFloat(drift * 0.6)
+                let raw = CGPoint(
+                    x: rect.midX + CGFloat(cos(angle) * radius) * rect.width * 0.9 + CGFloat(drift),
+                    y: rect.midY + CGFloat(sin(angle) * radius) * rect.height * 0.72 + CGFloat(drift * 0.6)
                 )
+                let point = spin(raw, size: size, angle: yaw + dragYaw)
                 let weight = 0.85 + 0.3 * (Double(node.count) / maxCount)
                 placed.append(Placed(node: node, point: point, scale: CGFloat(weight) * min(1.15, zoom)))
             }
@@ -586,7 +608,7 @@ struct NeuralMap: View {
     private func nodeHot(_ node: NeuralNode) -> Bool {
         if !needle.isEmpty {
             let hits = model.nodes.filter(matches)
-            if hits.isEmpty { return true }
+            if hits.isEmpty { return false }
             return hits.contains { $0.id == node.id || linked($0.id, node.id) }
         }
         guard let focusID else { return true }
@@ -612,6 +634,16 @@ struct NeuralMap: View {
     }
 
     private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+    private func spin(_ point: CGPoint, size: CGSize, angle: Double) -> CGPoint {
+        guard abs(angle) > 0.001 else { return point }
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let dx = point.x - center.x
+        let dy = point.y - center.y
+        let cosA = CGFloat(cos(angle))
+        let sinA = CGFloat(sin(angle))
+        return CGPoint(x: center.x + dx * cosA - dy * sinA, y: center.y + dx * sinA + dy * cosA)
+    }
 
     private func quad(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, t: Double) -> CGPoint {
         let u = CGFloat(t)

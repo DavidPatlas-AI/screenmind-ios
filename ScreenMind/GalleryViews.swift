@@ -9,6 +9,7 @@ struct MemoryGallery: View {
     @State private var openedID: String?
     @State private var opens = 0
     @State private var pageWidth: CGFloat = 390
+    @State private var favoritesOnly = false
     var hero: Namespace.ID
     let onSearch: () -> Void
     let onAsk: (String) -> Void
@@ -17,6 +18,7 @@ struct MemoryGallery: View {
 
     private var visible: [Capture] {
         library.active.filter { capture in
+            if favoritesOnly, !capture.isFavorite { return false }
             if let filter, !MemoryReading.collectionKeys(capture).contains(filter) { return false }
             if let keyword, !keyword.isEmpty {
                 let card = MemoryReading.present(capture)
@@ -259,7 +261,17 @@ struct MemoryGallery: View {
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("הכל", count: library.active.count, glyph: nil, selected: filter == nil) { filter = nil; keyword = nil }
+                chip("הכל", count: library.active.count, glyph: nil, selected: filter == nil && !favoritesOnly) {
+                    filter = nil
+                    keyword = nil
+                    favoritesOnly = false
+                }
+                if library.active.contains(where: \.isFavorite) {
+                    chip("מועדפים", count: library.active.filter(\.isFavorite).count, glyph: nil, selected: favoritesOnly) {
+                        favoritesOnly.toggle()
+                        if favoritesOnly { filter = nil; keyword = nil }
+                    }
+                }
                 ForEach(chips) { item in
                     chip(item.name, count: item.count, glyph: item.name, selected: filter == item.name) {
                         filter = item.name
@@ -393,6 +405,15 @@ struct MemoryTile: View {
                 MemoryPhoto(capture: capture, height: photoHeight, tilt: true)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(alignment: .bottomLeading) { categoryBadge(card.category) }
+                    .overlay(alignment: .topTrailing) {
+                        if capture.isFavorite {
+                            Image(systemName: "star.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(NativeTheme.lime)
+                                .padding(8)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     .modifier(HeroMatch(namespace: hero, id: capture.id))
                 Text(card.title)
                     .font(.subheadline.weight(.semibold))
@@ -403,6 +424,7 @@ struct MemoryTile: View {
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityLabel(card.title)
+        .accessibilityValue(capture.isFavorite ? "מועדף" : "")
     }
 }
 

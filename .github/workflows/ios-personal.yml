@@ -41,6 +41,7 @@ on:
       - redesign/calm-rembloom
       - redesign/aurora-dark
       - redesign/rembloom-v3
+      - claude-handoff/v3-continue
 permissions:
   contents: read
 concurrency:
