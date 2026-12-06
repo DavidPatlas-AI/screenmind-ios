@@ -294,6 +294,12 @@
 			"path" = "ScreenMindTests/ScreenMindTests.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"5DC9738DD0B29B23E31E75CE" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "ScreenMindTests/NeuralGraphTests.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"B2A3E0E73A9373AE818313B2" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -432,6 +438,7 @@
 				"B9CE73AF3A86EDC68E13D1B3",
 				"4590641A5ED0007919FD115D",
 				"9CFEDFD379757D79B05746C6",
+				"5DC9738DD0B29B23E31E75CE",
 				"B2A3E0E73A9373AE818313B2",
 				"E5DE98CB82B342A812918DA0",
 				"DF9D0E0479C31175E5892161",
@@ -1174,11 +1181,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9CFEDFD379757D79B05746C6";
 		};
+		"04CF50E80EFDFB767A2D931D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "5DC9738DD0B29B23E31E75CE";
+		};
 		"78941D7F10528FB40C3D5205" = {
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
 				"39DB2D2DC5CBA5448FD57886",
+				"04CF50E80EFDFB767A2D931D",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};

@@ -19,6 +19,18 @@ The pull request for this branch targets `claude/v3-fixes`.
 - `ScreenMind/UITestLaunch.swift` and `ScreenMindUITests/ScreenMindUITests.swift` — The favorite test returns home, taps `מועדפים`, and snaps `05b-favorites-home`. A new test snaps `37-brain-search-highlight` and `38-brain-focus` (`למה זה מחובר`).
 - `.github/workflows/ios-simulator.yml`, `ios-personal.yml`, `screenmind-swift-check.yml` — Push to `claude-handoff/v3-continue` starts the three workflows, and the simulator job uses iPhone 12.
 
-## Left
+## Phase 1 — audit bugs
 
-A device measurement of frame rate. Widget, lock-screen, and ring mockups. The map is still one Canvas, not SceneKit.
+Commit message starts with `Phase 1:`. Do not redo these.
+
+- Double-tap resets the map and does not open the focus sheet. A single tap waits a third of a second, so the second tap can cancel it. `NeuralTap.resolve` is the pure rule (a tap count of 2 is always reset).
+- Reduce Motion and Low Power keep a still map, and drag, pinch and tap still work. UI tests stay non-interactive so XCUITest can go idle.
+- `אחר כך` is on every insight and is stored in UserDefaults `screenmind.hiddenInsights.v1` (`InsightDismissal`).
+- `צור רשימה` builds and saves a shopping list (`ShoppingListBuilder`, key `screenmind.shoppingList.v1`) and shows it. `פתח` opens the capture the card points at.
+- `NeuralProduct` rejects app names, weekdays and words like Screenshot, Settings, Apple, Total. A product needs a digit or a CamelCase name. One product node per capture.
+- `NeuralGraph.build` caches by a fingerprint of the library, so keystrokes do not rebuild the graph. The ask field waits 180ms before relighting the map. Links are the strongest shared-capture pairs, capped at 18, and duplicate capture ids do not crash.
+- Unit tests: `ScreenMindTests/NeuralGraphTests.swift`.
+
+## Left after phase 1
+
+Phases 2–6 of the owner round (opt-in AI, EventKit actions, App Intents and Share, widgets and Live Activity in the personal IPA, batched import and a 5,000-item performance test). Frame rate on a device is still unmeasured. The map is still one Canvas.

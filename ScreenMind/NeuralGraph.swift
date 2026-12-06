@@ -29,7 +29,34 @@ struct NeuralModel: Equatable {
 }
 
 enum NeuralGraph {
+    private static let cacheLock = NSLock()
+    private static var cachedModel: (signature: Int, model: NeuralModel)?
+
+    /// Same library returns the cached graph, so typing in the ask field does not rebuild it.
     static func build(from captures: [Capture]) -> NeuralModel {
+        let signature = fingerprint(captures)
+        cacheLock.lock()
+        if let cachedModel, cachedModel.signature == signature {
+            let model = cachedModel.model
+            cacheLock.unlock()
+            return model
+        }
+        cacheLock.unlock()
+        let model = assemble(from: captures)
+        cacheLock.lock()
+        cachedModel = (signature, model)
+        cacheLock.unlock()
+        return model
+    }
+
+    private static func fingerprint(_ captures: [Capture]) -> Int {
+        var hasher = Hasher()
+        let rows = captures.map { "\($0.id)|\($0.isArchived)|\($0.title)|\($0.text)|\($0.collection)|\($0.intent.rawValue)" }.sorted()
+        for row in rows { hasher.combine(row) }
+        return hasher.finalize()
+    }
+
+    private static func assemble(from captures: [Capture]) -> NeuralModel {
         let active = captures.filter { !$0.isArchived }
         var buckets: [String: (NeuralNode, Set<String>)] = [:]
 
@@ -68,17 +95,12 @@ enum NeuralGraph {
                 case .date:
                     add("date:\(fact.value)", title: fact.value, kind: .date, icon: "V3IconBell", tint: (1, 0.69, 0.18), capture: capture.id)
                 case .product:
-                    let title = short(fact.value)
-                    add("product:\(title)", title: title, kind: .product, icon: "V3IconHeadphones", tint: (1, 0.37, 0.78), capture: capture.id)
+                    break
                 default:
                     break
                 }
             }
-            if card.understanding.shownContent == .shopping || card.understanding.shownContent == .product {
-                let title = short(card.title)
-                add("product:\(title)", title: title, kind: .product, icon: "V3IconHeadphones", tint: (1, 0.37, 0.78), capture: capture.id)
-            }
-            if let product = productMention(in: capture.text + "\n" + capture.title) {
+            if let product = productTitle(card: card, capture: capture) {
                 add("product:\(product)", title: product, kind: .product, icon: "V3IconHeadphones", tint: (1, 0.37, 0.78), capture: capture.id)
             }
             if !card.understanding.openActions.isEmpty {
@@ -91,8 +113,11 @@ enum NeuralGraph {
             return lhs.title < rhs.title
         }
         let kept = Array(ranked.prefix(12))
-        let titles = Dictionary(uniqueKeysWithValues: active.map { ($0.id, $0.title) })
-        var links: [NeuralLink] = []
+        var titles: [String: String] = [:]
+        for capture in active where titles[capture.id] == nil {
+            titles[capture.id] = capture.title
+        }
+        var rankedLinks: [(link: NeuralLink, strength: Int)] = []
         var seen = Set<String>()
         for node in kept {
             for other in kept where other.id > node.id {
@@ -100,10 +125,31 @@ enum NeuralGraph {
                 guard !shared.isEmpty else { continue }
                 let key = node.id + "|" + other.id
                 guard seen.insert(key).inserted else { continue }
-                links.append(NeuralLink(id: key, from: node.id, to: other.id, reason: reason(node, other, shared: shared, titles: titles)))
+                let link = NeuralLink(id: key, from: node.id, to: other.id, reason: reason(node, other, shared: shared, titles: titles))
+                rankedLinks.append((link, shared.count))
             }
         }
-        return NeuralModel(nodes: kept, links: Array(links.prefix(18)))
+        rankedLinks.sort { lhs, rhs in
+            if lhs.strength != rhs.strength { return lhs.strength > rhs.strength }
+            return lhs.link.id < rhs.link.id
+        }
+        return NeuralModel(nodes: kept, links: rankedLinks.prefix(18).map(\.link))
+    }
+
+    /// One product per capture. A fact wins, then a model-like mention, then a title that itself looks like a product.
+    private static func productTitle(card: MemoryCard, capture: Capture) -> String? {
+        if let fact = card.understanding.facts.first(where: { $0.kind == .product }) {
+            let title = short(fact.value)
+            if NeuralProduct.accept(title) { return title }
+        }
+        if let mention = NeuralProduct.mention(in: capture.text + "\n" + capture.title) {
+            return short(mention)
+        }
+        if card.understanding.shownContent == .shopping || card.understanding.shownContent == .product {
+            let title = short(card.title)
+            if NeuralProduct.accept(title) { return title }
+        }
+        return nil
     }
 
     private static func reason(_ node: NeuralNode, _ other: NeuralNode, shared: Set<String>, titles: [String: String]) -> String {
@@ -123,15 +169,6 @@ enum NeuralGraph {
         return "חולקים צילום"
     }
 
-    /// A product written in the screenshot, such as Sony WH-1000XM5. Classification stays in the extractor.
-    private static func productMention(in text: String) -> String? {
-        let pattern = #"[A-Z][A-Za-z0-9]{2,}(?:[ \-][A-Z0-9][A-Za-z0-9\-]{2,}){0,3}"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let range = NSRange(text.startIndex..., in: text)
-        guard let match = regex.firstMatch(in: text, range: range), let swift = Range(match.range, in: text) else { return nil }
-        let found = String(text[swift])
-        return found.count >= 6 ? found : nil
-    }
 
     static func insights(from captures: [Capture], model: NeuralModel) -> [BrainInsightCard] {
         let active = captures.filter { !$0.isArchived }
@@ -151,7 +188,8 @@ enum NeuralGraph {
                     : (chocolate.count == 1 ? "יש לך מתכון אחד עם שוקולד" : "יש לך \(chocolate.count) מתכונים עם שוקולד"),
                 subtitle: recipes.count == 1 ? "אפשר להפוך אותו לרשימת קניות." : "מתוך \(recipes.count) מתכונים ששמרת. אפשר לאחד אותם לרשימה.",
                 primary: "צור רשימה",
-                secondary: "אחר כך"
+                secondary: "אחר כך",
+                primaryKind: .list
             ))
         }
 
@@ -165,8 +203,10 @@ enum NeuralGraph {
                 red: 0.84, green: 1, blue: 0.24,
                 title: priced.count == 1 ? "נשמר מחיר אחד" : "נשמרו \(priced.count) מחירים",
                 subtitle: "\(sample.1.title)" + (price.map { " · \($0.raw)" } ?? ""),
-                primary: nil,
-                secondary: nil
+                primary: "פתח",
+                secondary: "אחר כך",
+                primaryKind: .open,
+                targetID: sample.0.id
             ))
         }
 
@@ -179,8 +219,10 @@ enum NeuralGraph {
                 red: 0.31, green: 0.85, blue: 1,
                 title: homes.count == 1 ? "דירה אחת שמורה" : "\(homes.count) דירות שמורות",
                 subtitle: homes.prefix(2).map(\.1.title).joined(separator: " · "),
-                primary: nil,
-                secondary: nil
+                primary: "פתח",
+                secondary: "אחר כך",
+                primaryKind: .open,
+                targetID: homes[0].0.id
             ))
         }
 
@@ -195,7 +237,9 @@ enum NeuralGraph {
                 title: receipts.count == 1 ? "קבלה אחת מחכה" : "\(receipts.count) קבלות מחכות",
                 subtitle: price.map { "סכום שזוהה: \($0.raw)" } ?? "אפשר לחזור אליהן מהאוסף.",
                 primary: "פתח",
-                secondary: "אחר כך"
+                secondary: "אחר כך",
+                primaryKind: .open,
+                targetID: receipts[0].0.id
             ))
         }
 
@@ -208,8 +252,10 @@ enum NeuralGraph {
                 red: 1, green: 0.37, blue: 0.78,
                 title: open == 1 ? "דבר אחד שעוד לא טיפלת בו" : "\(open) דברים שעוד לא טיפלת בהם",
                 subtitle: "תזכורות ופריטים שלא נפתחו לאחרונה.",
-                primary: nil,
-                secondary: nil
+                primary: "פתח",
+                secondary: "אחר כך",
+                primaryKind: .open,
+                targetID: TodayBoard.actions(active).first?.capture.id ?? TodayBoard.forgotten(active).first?.id
             ))
         }
         return Array(rows.prefix(4))
@@ -220,6 +266,10 @@ enum NeuralGraph {
         guard trimmed.count > 28 else { return trimmed }
         return String(trimmed.prefix(28))
     }
+}
+
+enum InsightPrimary: String, Equatable {
+    case list, open, focus
 }
 
 struct BrainInsightCard: Identifiable, Equatable {
@@ -233,7 +283,152 @@ struct BrainInsightCard: Identifiable, Equatable {
     var subtitle: String
     var primary: String?
     var secondary: String?
+    var primaryKind: InsightPrimary = .focus
+    var targetID: String?
     var tint: Color { Color(red: red, green: green, blue: blue) }
+}
+
+enum InsightEffect: Equatable {
+    case list(SavedShoppingList)
+    case open(String)
+    case focus(String)
+}
+
+enum InsightActions {
+    static func effect(for card: BrainInsightCard, captures: [Capture]) -> InsightEffect? {
+        switch card.primaryKind {
+        case .list:
+            return .list(ShoppingListBuilder.build(from: captures))
+        case .open:
+            if let id = card.targetID { return .open(id) }
+            if let id = card.nodeID { return .focus(id) }
+            return nil
+        case .focus:
+            guard let id = card.nodeID else { return nil }
+            return .focus(id)
+        }
+    }
+}
+
+struct SavedShoppingList: Identifiable, Equatable, Codable {
+    var id: String
+    var title: String
+    var lines: [String]
+}
+
+enum ShoppingListBuilder {
+    static func build(from captures: [Capture]) -> SavedShoppingList {
+        let recipes = captures.filter { !$0.isArchived && MemoryReading.present($0).understanding.shownContent == .recipe }
+        var lines: [String] = []
+        for capture in recipes {
+            for raw in capture.text.split(whereSeparator: \.isNewline) {
+                let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard line.count >= 2, !lines.contains(line) else { continue }
+                if line.hasPrefix("מתכון") { continue }
+                lines.append(line)
+            }
+        }
+        return SavedShoppingList(id: "shopping", title: "רשימת קניות", lines: lines)
+    }
+}
+
+enum ShoppingListStore {
+    static let key = "screenmind.shoppingList.v1"
+    static var defaults: UserDefaults = .standard
+
+    static func save(_ list: SavedShoppingList) {
+        if let data = try? JSONEncoder().encode(list) {
+            defaults.set(data, forKey: key)
+        }
+    }
+
+    static func load() -> SavedShoppingList? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(SavedShoppingList.self, from: data)
+    }
+}
+
+enum InsightDismissal {
+    static let key = "screenmind.hiddenInsights.v1"
+    static var defaults: UserDefaults = .standard
+
+    static func load() -> Set<String> {
+        Set(defaults.stringArray(forKey: key) ?? [])
+    }
+
+    static func save(_ ids: Set<String>) {
+        defaults.set(ids.sorted(), forKey: key)
+    }
+
+    static func hide(_ id: String) {
+        var ids = load()
+        ids.insert(id)
+        save(ids)
+    }
+}
+
+/// App names, weekdays and generic words that a capital-letter regex would otherwise call products.
+enum NeuralProduct {
+    static let denied: Set<String> = [
+        "instagram", "whatsapp", "facebook", "telegram", "tiktok", "snapchat", "twitter", "youtube",
+        "netflix", "spotify", "settings", "screenshot", "monday", "tuesday", "wednesday", "thursday",
+        "friday", "saturday", "sunday", "apple", "google", "iphone", "ipad", "ios", "android", "paypal",
+        "safari", "chrome", "gmail", "messenger", "discord", "slack", "reddit", "pinterest", "linkedin",
+        "signal", "imessage", "photos", "camera", "total", "pay"
+    ]
+
+    private static let pattern: NSRegularExpression? = {
+        try? NSRegularExpression(pattern: #"[A-Z][A-Za-z0-9]{2,}(?:[ \-][A-Z0-9][A-Za-z0-9\-]{2,}){0,3}"#)
+    }()
+
+    static func mention(in text: String) -> String? {
+        guard let pattern else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        for match in pattern.matches(in: text, range: range) {
+            guard let swift = Range(match.range, in: text) else { continue }
+            let found = String(text[swift])
+            if accept(found) { return found }
+        }
+        return nil
+    }
+
+    /// A product needs a model number (a digit) or a CamelCase name, and no denied word.
+    static func accept(_ found: String) -> Bool {
+        let trimmed = found.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 6 else { return false }
+        let words = trimmed.split { $0 == " " || $0 == "-" }.map { String($0).lowercased() }
+        if words.contains(where: { denied.contains($0) }) { return false }
+        if trimmed.contains(where: \.isNumber), trimmed.contains(where: \.isLetter) { return true }
+        let parts = trimmed.split(separator: " ")
+        guard parts.count >= 2 else { return false }
+        return parts.contains { part in
+            part.dropFirst().contains { $0.isUppercase }
+        }
+    }
+}
+
+struct NeuralHitPoint: Equatable {
+    var id: String
+    var point: CGPoint
+}
+
+enum NeuralTap {
+    enum Result: Equatable {
+        case focus(String)
+        case reset
+        case ignore
+    }
+
+    /// A second tap resets the view. It never focuses the node underneath.
+    static func resolve(points: [NeuralHitPoint], location: CGPoint, radius: CGFloat, tapCount: Int) -> Result {
+        if tapCount >= 2 { return .reset }
+        guard let nearest = points.min(by: { distance($0.point, location) < distance($1.point, location) }) else { return .ignore }
+        return distance(nearest.point, location) <= radius ? .focus(nearest.id) : .ignore
+    }
+
+    private static func distance(_ point: CGPoint, _ location: CGPoint) -> CGFloat {
+        hypot(point.x - location.x, point.y - location.y)
+    }
 }
 
 enum V3Icon {
@@ -290,17 +485,26 @@ struct NeuralMap: View {
     @State private var yaw: Double = 0
     @State private var dragYaw: Double = 0
     @State private var grown: CGFloat = MotionGate.quiet ? 1 : 0
+    @State private var lastTapAt = Date.distantPast
+    @State private var tapTask: Task<Void, Never>?
 
     var body: some View {
-        let quiet = MotionGate.quiet
+        // Reduce Motion and Low Power keep a still map, but taps, pinch and drag stay.
+        // UI tests stay still and non-interactive so XCUITest can go idle.
+        let animate = !MotionGate.quiet
+        let interactive = !MotionGate.uiTest
         GeometryReader { proxy in
-            Group {
-                if quiet {
-                    stage(size: proxy.size, phase: 0, quiet: true)
-                } else {
+            let canvas = Group {
+                if animate {
                     TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: false)) { timeline in
                         stage(size: proxy.size, phase: timeline.date.timeIntervalSinceReferenceDate, quiet: false)
                     }
+                } else {
+                    stage(size: proxy.size, phase: 0, quiet: true)
+                }
+            }
+            if interactive {
+                canvas
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 8).onChanged { value in
                         dragYaw = Double(value.translation.width) / 140
@@ -312,24 +516,10 @@ struct NeuralMap: View {
                         .onChanged { value in zoom = min(1.6, max(0.8, settledZoom * value)) }
                         .onEnded { _ in settledZoom = zoom })
                     .simultaneousGesture(SpatialTapGesture().onEnded { value in
-                        let placed = layout(size: proxy.size, phase: 0, quiet: true)
-                        if let hit = placed.min(by: { distance($0.point, value.location) < distance($1.point, value.location) }),
-                           distance(hit.point, value.location) < 44 {
-                            onFocus(hit.node)
-                        } else if focusID != nil {
-                            onReset()
-                        }
+                        handleTap(at: value.location, size: proxy.size)
                     })
-                    .simultaneousGesture(TapGesture(count: 2).onEnded {
-                        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
-                            yaw = 0
-                            dragYaw = 0
-                            zoom = 1
-                            settledZoom = 1
-                        }
-                        onReset()
-                    })
-                }
+            } else {
+                canvas
             }
         }
         .overlay {
@@ -344,11 +534,49 @@ struct NeuralMap: View {
             }
         }
         .onAppear {
-            guard !quiet, grown < 1 else { grown = 1; return }
+            guard animate, grown < 1 else { grown = 1; return }
             withAnimation(.easeOut(duration: 1.6)) { grown = 1 }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.nodes.isEmpty ? "המוח מתמלא מצילומים." : "מפת המוח: " + model.nodes.map(\.title).joined(separator: ", "))
+    }
+
+    /// A second tap within a third of a second resets. The first tap waits, so it cannot open the sheet.
+    private func handleTap(at location: CGPoint, size: CGSize) {
+        let now = Date()
+        if now.timeIntervalSince(lastTapAt) < 0.32 {
+            lastTapAt = .distantPast
+            tapTask?.cancel()
+            resetView()
+            return
+        }
+        lastTapAt = now
+        tapTask?.cancel()
+        tapTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 320_000_000)
+            guard !Task.isCancelled else { return }
+            let still = MotionGate.quiet
+            let placed = layout(size: size, phase: still ? 0 : Date().timeIntervalSinceReferenceDate, quiet: still)
+            let points = placed.map { NeuralHitPoint(id: $0.node.id, point: $0.point) }
+            switch NeuralTap.resolve(points: points, location: location, radius: 44, tapCount: 1) {
+            case .focus(let id):
+                if let node = model.nodes.first(where: { $0.id == id }) { onFocus(node) }
+            case .reset:
+                resetView()
+            case .ignore:
+                if focusID != nil { onReset() }
+            }
+        }
+    }
+
+    private func resetView() {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+            yaw = 0
+            dragYaw = 0
+            zoom = 1
+            settledZoom = 1
+        }
+        onReset()
     }
 
     // MARK: Drawing

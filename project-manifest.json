@@ -68,7 +68,8 @@
     "Widgets/RembloomWidgets.swift"
   ],
   "testFiles": [
-    "ScreenMindTests/ScreenMindTests.swift"
+    "ScreenMindTests/ScreenMindTests.swift",
+    "ScreenMindTests/NeuralGraphTests.swift"
   ],
   "uiTestFiles": [
     "ScreenMindUITests/ScreenMindUITests.swift"

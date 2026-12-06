@@ -491,7 +491,10 @@ struct AskMemoryView: View {
     @State private var consumedNonce = 0
     @State private var showMap = true
     @State private var focus: NeuralNode?
-    @State private var hiddenInsights: Set<String> = []
+    @State private var hiddenInsights: Set<String> = InsightDismissal.load()
+    @State private var mapQuery = ""
+    @State private var queryTask: Task<Void, Never>?
+    @State private var shoppingList: SavedShoppingList?
 
     private struct AskTurn: Identifiable {
         let id = UUID()
@@ -545,7 +548,7 @@ struct AskMemoryView: View {
                         .frame(height: 44)
                     }
                     if showMap {
-                        NeuralMap(model: model, focusID: focus?.id, query: question, onFocus: { node in
+                        NeuralMap(model: model, focusID: focus?.id, query: mapQuery, onFocus: { node in
                             focus = node
                         }, onReset: { focus = nil })
                         .frame(height: 380)
@@ -602,7 +605,10 @@ struct AskMemoryView: View {
                         }
                         if let suggestion = turn.answer.suggestion {
                             Button(suggestion) {
-                                note = "אפשר לבנות מזה רשימה בהמשך, כאן באפליקציה."
+                                let list = ShoppingListBuilder.build(from: library.captures)
+                                ShoppingListStore.save(list)
+                                shoppingList = list
+                                note = list.lines.isEmpty ? "אין שורות מצרכים בצילומים." : "נשמרה רשימת קניות של \(list.lines.count) שורות."
                             }
                             .buttonStyle(.bordered)
                             .tint(NativeTheme.accent)
@@ -653,9 +659,33 @@ struct AskMemoryView: View {
             }
         }
         .onChange(of: turns.count) { _, _ in showMap = false }
+        .onChange(of: question) { _, newValue in
+            queryTask?.cancel()
+            queryTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                guard !Task.isCancelled else { return }
+                mapQuery = newValue
+            }
+        }
+        .sheet(item: $shoppingList) { list in
+            NavigationStack {
+                List(list.lines, id: \.self) { line in
+                    Text(line)
+                }
+                .navigationTitle(list.title)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("סגור") { shoppingList = nil }
+                    }
+                }
+            }
+        }
         .onAppear {
             consumeDraft()
-            if question.isEmpty, let query = UITestLaunch.brainQuery { question = query }
+            if question.isEmpty, let query = UITestLaunch.brainQuery {
+                question = query
+                mapQuery = query
+            }
             if focus == nil, UITestLaunch.brainFocus {
                 let model = NeuralGraph.build(from: library.captures)
                 focus = model.nodes.first { node in
@@ -710,14 +740,15 @@ struct AskMemoryView: View {
                     }
                     HStack(spacing: 8) {
                         if let primary = card.primary {
-                            Button(primary) {
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(card.nodeID) }
-                            }
+                            Button(primary) { perform(card) }
                             .buttonStyle(.borderedProminent)
                             .tint(card.tint)
                         }
                         if let secondary = card.secondary {
-                            Button(secondary) { hiddenInsights.insert(card.id) }
+                            Button(secondary) {
+                                hiddenInsights.insert(card.id)
+                                InsightDismissal.hide(card.id)
+                            }
                                 .buttonStyle(.bordered)
                                 .tint(NativeTheme.secondary)
                         }
@@ -727,6 +758,23 @@ struct AskMemoryView: View {
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(card.tint.opacity(focus?.id == card.nodeID ? 0.9 : 0.25), lineWidth: 1))
             }
+        }
+    }
+
+    private func perform(_ card: BrainInsightCard) {
+        switch InsightActions.effect(for: card, captures: library.captures) {
+        case .list(let list):
+            ShoppingListStore.save(list)
+            shoppingList = list
+            note = list.lines.isEmpty ? "אין שורות מצרכים בצילומים." : "נשמרה רשימת קניות של \(list.lines.count) שורות."
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(card.nodeID) }
+        case .open(let id):
+            if let capture = library.capture(id) { open(capture) }
+            else { focusNode(card.nodeID) }
+        case .focus(let id):
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(id) }
+        case nil:
+            focusNode(card.nodeID)
         }
     }
 
