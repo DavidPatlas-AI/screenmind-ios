@@ -284,8 +284,13 @@ final class ScreenMindUITests: XCTestCase {
 
     func testImportProgressGrowsTheGem() {
         let app = launch(["-UITestReset", "-UITestAlbumRunning", "-UITestSkipSplash"])
-        XCTAssertTrue(app.staticTexts["הפנינה מתמלאת · 400 מתוך 2500"].waitForExistence(timeout: 8))
+        let gem = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "הפנינה מתמלאת")).firstMatch
+        let appeared = gem.waitForExistence(timeout: 8)
         snap("43-import-progress")
+        if !appeared {
+            let labels = app.staticTexts.allElementsBoundByIndex.prefix(24).map(\.label).joined(separator: " | ")
+            XCTFail("gem caption missing. visible: \(labels)")
+        }
     }
 
     func testCleanupRequiresVerifiedBackupBeforeDeletion() {

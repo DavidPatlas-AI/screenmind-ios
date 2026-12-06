@@ -106,6 +106,9 @@ struct MemoryGallery: View {
         let today = TodayBoard.actions(library.captures).count + TodayBoard.forgotten(library.captures).count
         let scanning = library.albumScan.status == .running && library.albumScan.total > 0
         let growth = scanning ? max(0.55, library.albumScan.fraction) : 1
+        let caption = scanning
+            ? "הפנינה מתמלאת · \(library.albumScan.done) מתוך \(library.albumScan.total)"
+            : "הפנינה שלך גדלה · רמה \(level) · עוד \(remain) צילומים לרמה הבאה"
         return VStack(spacing: 8) {
             Text("Rembloom")
                 .font(.system(size: 22, weight: .heavy))
@@ -126,13 +129,14 @@ struct MemoryGallery: View {
             .frame(maxWidth: .infinity)
             .frame(height: 148)
             .accessibilityHidden(true)
-            Text(scanning
-                 ? "הפנינה מתמלאת · \(library.albumScan.done) מתוך \(library.albumScan.total)"
-                 : "הפנינה שלך גדלה · רמה \(level) · עוד \(remain) צילומים לרמה הבאה")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color(red: 0.78, green: 0.88, blue: 1).opacity(0.78))
+            Text(caption)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(red: 0.86, green: 0.93, blue: 1))
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .padding(.horizontal, 16)
+                .accessibilityLabel(caption)
+                .accessibilityIdentifier("import.gem")
             HStack(spacing: 0) {
                 gemStat("צילומים", shots, Color(red: 0.56, green: 0.82, blue: 1))
                 gemStat("לטיפול היום", today, NativeTheme.lime)
