@@ -81,6 +81,7 @@ struct DepthTimelineView: View {
     @EnvironmentObject private var library: NativeLibrary
     var onAsk: ((String) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var position: CGFloat = 0
     @State private var dragStart: CGFloat?
     @State private var openedID: String?
@@ -92,8 +93,10 @@ struct DepthTimelineView: View {
             if items.isEmpty {
                 ContentUnavailableView("עוד אין זיכרונות לפי חודשים.", systemImage: "calendar",
                                        description: Text("אחרי שמירת כמה צילומים הם יסתדרו כאן לפי תאריך."))
-            } else {
+            } else if reduce || voiceOver {
                 FlatTimeline(items: items, months: months) { openedID = $0 }
+            } else {
+                depthStack(items: items, months: months)
             }
         }
         .background(NativeTheme.canvas)
@@ -177,7 +180,7 @@ struct DepthTimelineView: View {
                 .font(.title3.bold())
                 .foregroundStyle(NativeTheme.ink)
                 .contentTransition(.numericText())
-            Text("\(index + 1) מתוך \(total)")
+            Text("\(index + 1) מתוך \(total) · החלק למעלה כדי לחזור אחורה בזמן")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -248,8 +251,9 @@ private struct TimelineCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .liquidGlass(cornerRadius: 26)
-        .background(NativeTheme.surface.opacity(0.9), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // Solid underneath: the theme surface is 6% white, so the card behind showed through.
+        .background(Color(red: 0.08, green: 0.09, blue: 0.15), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .depthCard(radius: 26)
     }
 }
@@ -270,8 +274,9 @@ private struct MonthScrubber: View {
                 HStack(alignment: .bottom, spacing: 3) {
                     ForEach(Array(months.enumerated().reversed()), id: \.element.id) { index, month in
                         Capsule()
-                            .fill(index == current ? NativeTheme.accent : NativeTheme.accent.opacity(0.3))
-                            .frame(height: index == current ? 24 : 8 + min(14, CGFloat(month.count) * 1.5))
+                            .fill(index == current ? NativeTheme.lime : Color.white.opacity(0.3))
+                            .frame(width: index == current ? 6 : 3, height: index == current ? 26 : 8 + min(14, CGFloat(month.count) * 1.5))
+                            .shadow(color: index == current ? NativeTheme.lime.opacity(0.6) : .clear, radius: 6)
                             .frame(maxWidth: .infinity)
                     }
                 }

@@ -45,7 +45,8 @@ enum GlassTabBar {
         let image = renderer.image { _ in
             let rect = CGRect(x: 12, y: 4, width: canvas.width - 24, height: canvas.height - 10)
             let path = UIBezierPath(roundedRect: rect, cornerRadius: rect.height / 2)
-            UIColor(red: 0.06, green: 0.08, blue: 0.16, alpha: 0.82).setFill()
+            // Nearly opaque: at 0.82 the photos under the bar showed through the labels.
+            UIColor(red: 0.06, green: 0.08, blue: 0.16, alpha: 0.96).setFill()
             path.fill()
             UIColor.white.withAlphaComponent(0.16).setStroke()
             path.lineWidth = 1

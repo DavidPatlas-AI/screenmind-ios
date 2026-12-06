@@ -131,7 +131,16 @@ struct CaptureDetail: View {
                             Label {
                                 Text(capture.isFavorite ? "הסר ממועדפים" : "הוסף למועדפים")
                             } icon: {
-                                BloomGlyph(name: "IconFavorite", side: 22).opacity(capture.isFavorite ? 1 : 0.45)
+                                // The navigation bar flattens its icons and drops grayscale and opacity,
+                                // so the two states use two different images: an outline when off,
+                                // the full-color 3D star when on.
+                                if capture.isFavorite {
+                                    BloomGlyph(name: "IconFavorite", side: 22)
+                                } else {
+                                    Image(systemName: "star")
+                                        .font(.system(size: 18, weight: .semibold))
+                                        .foregroundStyle(NativeTheme.secondary)
+                                }
                             }
                         }
                         .sensoryFeedback(.impact(weight: .light), trigger: capture.isFavorite)

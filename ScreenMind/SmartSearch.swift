@@ -191,7 +191,9 @@ actor SmartSearchEngine {
             if Task.isCancelled { break }
             let card = MemoryReading.present(capture)
             let titleTokens = Set(MemoryText.tokens(card.title + " " + capture.title).flatMap(SmartLexicon.variants))
-            let bodyTokens = Set(MemoryText.tokens([card.summary, capture.text, capture.effectiveCollection].joined(separator: "\n")).flatMap(SmartLexicon.variants))
+            let topicTokens = Set(MemoryText.tokens([capture.effectiveCollection, card.category ?? ""].joined(separator: " ")).flatMap(SmartLexicon.variants))
+            let textTokens = Set(MemoryText.tokens([card.summary, capture.text].joined(separator: "\n")).flatMap(SmartLexicon.variants))
+            let bodyTokens = topicTokens.union(textTokens)
             let everything = titleTokens.union(bodyTokens)
             var score = 0.0
             var reasons: [SmartReason] = []
@@ -200,12 +202,15 @@ actor SmartSearchEngine {
             for item in parsed {
                 if let found = item.variants.first(where: { titleTokens.contains($0) }) {
                     score += 4.5
-                    reasons.append(SmartReason(kind: .word, text: "„\(item.word)“ מופיע בכותרת"))
+                    reasons.append(SmartReason(kind: .word, text: "„\(SmartLexicon.displayForms(found).first ?? item.word)“ מופיע בכותרת"))
                     highlight.append(found)
                     mentioned.insert(item.word)
                 } else if let found = item.variants.first(where: { bodyTokens.contains($0) }) {
                     score += 3
-                    reasons.append(SmartReason(kind: .word, text: "„\(item.word)“ מופיע בטקסט שזוהה"))
+                    let shown = SmartLexicon.displayForms(found).first ?? item.word
+                    reasons.append(SmartReason(kind: .word, text: textTokens.contains(found)
+                        ? "„\(shown)“ מופיע בטקסט שזוהה"
+                        : "שייך לנושא „\(card.category ?? capture.effectiveCollection)“"))
                     highlight.append(found)
                     mentioned.insert(item.word)
                 } else if let concept = item.concept,
