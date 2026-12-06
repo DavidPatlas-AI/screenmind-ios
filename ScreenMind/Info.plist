@@ -12,6 +12,8 @@
 <key>CFBundleDevelopmentRegion</key><string>he</string>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>NSPhotoLibraryUsageDescription</key><string>כדי לשמור צילומי מסך שבחרת, לזהות צילום חדש כשהאפליקציה פתוחה, ולבקש מחיקה רק אחרי שהטקסט נשמר ואחרי אישור שלך.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>כדי ליצור תזכורת מהתאריך והכותרת שזוהו בצילום, רק כשאתה לוחץ על צור תזכורת.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>כדי ליצור אירוע בלוח השנה מהתאריך והכותרת שזוהו בצילום, רק כשאתה לוחץ על צור אירוע.</string>
 <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

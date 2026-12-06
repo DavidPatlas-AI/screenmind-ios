@@ -9,6 +9,7 @@ struct MemoryGallery: View {
     @State private var openedID: String?
     @State private var opens = 0
     @State private var pageWidth: CGFloat = 390
+    @State private var favoritesOnly = false
     var hero: Namespace.ID
     let onSearch: () -> Void
     let onAsk: (String) -> Void
@@ -17,6 +18,7 @@ struct MemoryGallery: View {
 
     private var visible: [Capture] {
         library.active.filter { capture in
+            if favoritesOnly, !capture.isFavorite { return false }
             if let filter, !MemoryReading.collectionKeys(capture).contains(filter) { return false }
             if let keyword, !keyword.isEmpty {
                 let card = MemoryReading.present(capture)
@@ -50,7 +52,7 @@ struct MemoryGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if library.captures.isEmpty {
+                if library.captures.isEmpty && library.albumScan.status != .running {
                     empty
                         .padding(.horizontal, 20)
                 } else {
@@ -102,6 +104,11 @@ struct MemoryGallery: View {
         let level = max(1, (shots + step - 1) / step)
         let remain = shots % step == 0 ? step : step - shots % step
         let today = TodayBoard.actions(library.captures).count + TodayBoard.forgotten(library.captures).count
+        let scanning = library.albumScan.status == .running && library.albumScan.total > 0
+        let growth = scanning ? max(0.55, library.albumScan.fraction) : 1
+        let caption = scanning
+            ? "הפנינה מתמלאת · \(library.albumScan.done) מתוך \(library.albumScan.total)"
+            : "הפנינה שלך גדלה · רמה \(level) · עוד \(remain) צילומים לרמה הבאה"
         return VStack(spacing: 8) {
             Text("Rembloom")
                 .font(.system(size: 22, weight: .heavy))
@@ -116,16 +123,20 @@ struct MemoryGallery: View {
                     .resizable()
                     .scaledToFit()
                     .frame(height: 132)
+                    .scaleEffect(growth, anchor: .bottom)
                     .shadow(color: Color(red: 0.24, green: 0.47, blue: 1).opacity(0.45), radius: 18, y: 8)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 148)
             .accessibilityHidden(true)
-            Text("הפנינה שלך גדלה · רמה \(level) · עוד \(remain) צילומים לרמה הבאה")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color(red: 0.78, green: 0.88, blue: 1).opacity(0.78))
+            Text(caption)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(red: 0.86, green: 0.93, blue: 1))
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .padding(.horizontal, 16)
+                .accessibilityLabel(caption)
+                .accessibilityIdentifier("import.gem")
             HStack(spacing: 0) {
                 gemStat("צילומים", shots, Color(red: 0.56, green: 0.82, blue: 1))
                 gemStat("לטיפול היום", today, NativeTheme.lime)
@@ -259,7 +270,17 @@ struct MemoryGallery: View {
     private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("הכל", count: library.active.count, glyph: nil, selected: filter == nil) { filter = nil; keyword = nil }
+                chip("הכל", count: library.active.count, glyph: nil, selected: filter == nil && !favoritesOnly) {
+                    filter = nil
+                    keyword = nil
+                    favoritesOnly = false
+                }
+                if library.active.contains(where: \.isFavorite) {
+                    chip("מועדפים", count: library.active.filter(\.isFavorite).count, glyph: nil, selected: favoritesOnly) {
+                        favoritesOnly.toggle()
+                        if favoritesOnly { filter = nil; keyword = nil }
+                    }
+                }
                 ForEach(chips) { item in
                     chip(item.name, count: item.count, glyph: item.name, selected: filter == item.name) {
                         filter = item.name
@@ -393,6 +414,15 @@ struct MemoryTile: View {
                 MemoryPhoto(capture: capture, height: photoHeight, tilt: true)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(alignment: .bottomLeading) { categoryBadge(card.category) }
+                    .overlay(alignment: .topTrailing) {
+                        if capture.isFavorite {
+                            Image(systemName: "star.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(NativeTheme.lime)
+                                .padding(8)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     .modifier(HeroMatch(namespace: hero, id: capture.id))
                 Text(card.title)
                     .font(.subheadline.weight(.semibold))
@@ -403,6 +433,7 @@ struct MemoryTile: View {
         }
         .buttonStyle(DepthPressStyle())
         .accessibilityLabel(card.title)
+        .accessibilityValue(capture.isFavorite ? "מועדף" : "")
     }
 }
 
@@ -469,14 +500,18 @@ struct AskMemoryView: View {
     @State private var consumedNonce = 0
     @State private var showMap = true
     @State private var focus: NeuralNode?
-    @State private var hiddenInsights: Set<String> = []
+    @State private var hiddenInsights: Set<String> = InsightDismissal.load()
+    @State private var mapQuery = ""
+    @State private var queryTask: Task<Void, Never>?
+    @State private var shoppingList: SavedShoppingList?
 
     private struct AskTurn: Identifiable {
         let id = UUID()
         let question: String
-        let answer: MemoryAnswer
+        var answer: MemoryAnswer
         var smart: SmartSearchResult?
         var searching: Bool
+        var usedCloud = false
     }
 
     var body: some View {
@@ -523,7 +558,7 @@ struct AskMemoryView: View {
                         .frame(height: 44)
                     }
                     if showMap {
-                        NeuralMap(model: model, focusID: focus?.id, query: question, onFocus: { node in
+                        NeuralMap(model: model, focusID: focus?.id, query: mapQuery, onFocus: { node in
                             focus = node
                         }, onReset: { focus = nil })
                         .frame(height: 380)
@@ -580,7 +615,10 @@ struct AskMemoryView: View {
                         }
                         if let suggestion = turn.answer.suggestion {
                             Button(suggestion) {
-                                note = "אפשר לבנות מזה רשימה בהמשך, כאן באפליקציה."
+                                let list = ShoppingListBuilder.build(from: library.captures)
+                                ShoppingListStore.save(list)
+                                shoppingList = list
+                                note = list.lines.isEmpty ? "אין שורות מצרכים בצילומים." : "נשמרה רשימת קניות של \(list.lines.count) שורות."
                             }
                             .buttonStyle(.bordered)
                             .tint(NativeTheme.accent)
@@ -631,7 +669,40 @@ struct AskMemoryView: View {
             }
         }
         .onChange(of: turns.count) { _, _ in showMap = false }
-        .onAppear { consumeDraft() }
+        .onChange(of: question) { _, newValue in
+            queryTask?.cancel()
+            queryTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                guard !Task.isCancelled else { return }
+                mapQuery = newValue
+            }
+        }
+        .sheet(item: $shoppingList) { list in
+            NavigationStack {
+                List(list.lines, id: \.self) { line in
+                    Text(line)
+                }
+                .navigationTitle(list.title)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("סגור") { shoppingList = nil }
+                    }
+                }
+            }
+        }
+        .onAppear {
+            consumeDraft()
+            if question.isEmpty, let query = UITestLaunch.brainQuery {
+                question = query
+                mapQuery = query
+            }
+            if focus == nil, UITestLaunch.brainFocus {
+                let model = NeuralGraph.build(from: library.captures)
+                focus = model.nodes.first { node in
+                    model.links.contains { $0.from == node.id || $0.to == node.id }
+                } ?? model.nodes.first
+            }
+        }
         .onChange(of: nonce) { _, _ in consumeDraft() }
         .sensoryFeedback(.success, trigger: turns.count)
     }
@@ -679,14 +750,15 @@ struct AskMemoryView: View {
                     }
                     HStack(spacing: 8) {
                         if let primary = card.primary {
-                            Button(primary) {
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(card.nodeID) }
-                            }
+                            Button(primary) { perform(card) }
                             .buttonStyle(.borderedProminent)
                             .tint(card.tint)
                         }
                         if let secondary = card.secondary {
-                            Button(secondary) { hiddenInsights.insert(card.id) }
+                            Button(secondary) {
+                                hiddenInsights.insert(card.id)
+                                InsightDismissal.hide(card.id)
+                            }
                                 .buttonStyle(.bordered)
                                 .tint(NativeTheme.secondary)
                         }
@@ -696,6 +768,23 @@ struct AskMemoryView: View {
                 .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(card.tint.opacity(focus?.id == card.nodeID ? 0.9 : 0.25), lineWidth: 1))
             }
+        }
+    }
+
+    private func perform(_ card: BrainInsightCard) {
+        switch InsightActions.effect(for: card, captures: library.captures) {
+        case .list(let list):
+            ShoppingListStore.save(list)
+            shoppingList = list
+            note = list.lines.isEmpty ? "אין שורות מצרכים בצילומים." : "נשמרה רשימת קניות של \(list.lines.count) שורות."
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(card.nodeID) }
+        case .open(let id):
+            if let capture = library.capture(id) { open(capture) }
+            else { focusNode(card.nodeID) }
+        case .focus(let id):
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { focusNode(id) }
+        case nil:
+            focusNode(card.nodeID)
         }
     }
 
@@ -720,6 +809,11 @@ struct AskMemoryView: View {
         let snapshot = library.captures
         let id = turn.id
         Task {
+            let cloud = await CloudMemory.answer(question: text, captures: snapshot)
+            if cloud.usedCloud, let index = turns.firstIndex(where: { $0.id == id }) {
+                turns[index].answer = MemoryAnswer(sentence: cloud.sentence, ids: cloud.ids.isEmpty ? turns[index].answer.ids : cloud.ids, suggestion: nil)
+                turns[index].usedCloud = true
+            }
             let result = await SmartSearchEngine.shared.search(text, captures: snapshot)
             guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
             turns[index].smart = result
@@ -728,6 +822,7 @@ struct AskMemoryView: View {
     }
 
     private func sentence(for turn: AskTurn) -> String {
+        if turn.usedCloud { return turn.answer.sentence }
         guard let smart = turn.smart, !smart.hits.isEmpty else { return turn.answer.sentence }
         if smart.hits.count == 1 { return "מצאתי צילום אחד שמתאים." }
         return "מצאתי \(smart.hits.count) צילומים שמתאימים, מהקרוב ביותר."
@@ -1157,7 +1252,19 @@ struct TodayMemoryView: View {
                         onDone: {
                             library.update(row.capture.id) { MemoryCorrections.setAction(&$0, id: row.action.id, status: .completed) }
                             note = "בוצע."
-                        }
+                        },
+                        onRemind: index == 0 && LiveReminder.available && !MotionGate.uiTest ? {
+                            let item = TodayItem(
+                                id: row.id, captureID: row.capture.id, actionID: row.action.id, kind: .task,
+                                title: MemoryReading.present(row.capture).title, detail: row.action.title, dueAt: row.action.dueAt
+                            )
+                            do {
+                                try LiveReminder.start(item, minutes: 25)
+                                note = "הספירה רצה על מסך הנעילה."
+                            } catch {
+                                note = error.localizedDescription
+                            }
+                        } : nil
                     )
                     .riseIn(index: index)
                 }
@@ -1274,7 +1381,8 @@ struct TodayMemoryView: View {
         done: String,
         onOpen: @escaping () -> Void,
         onLater: @escaping () -> Void,
-        onDone: @escaping () -> Void
+        onDone: @escaping () -> Void,
+        onRemind: (() -> Void)? = nil
     ) -> some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 10) {
@@ -1308,6 +1416,12 @@ struct TodayMemoryView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
                     .tint(NativeTheme.secondary)
+                if let onRemind {
+                    Button("ספירה", action: onRemind)
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                        .accessibilityIdentifier("today.live")
+                }
                 Button(action: onDone) {
                     Image(systemName: "checkmark.circle")
                         .font(.title3)

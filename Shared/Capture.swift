@@ -174,6 +174,10 @@ struct AIAnalysis: Codable, Hashable, Sendable {
     let topic: String
     let suggestedTask: String
     let language: String
+    /// Why the screenshot was saved, from an opt-in cloud reading. Nil for on-device records.
+    var whySaved: String? = nil
+    /// A short insight the cloud reading produced. Nil until a provider is on and a reading is cached.
+    var cloudInsight: String? = nil
 }
 extension Capture {
     var aiInputTitle: String { String(title.prefix(200)) }

@@ -10,6 +10,7 @@ enum BloomSplashGate {
         let splash = arguments.contains("-UITestSplash")
         let automated = arguments.contains("-UITestSeed") || arguments.contains("-UITestReset")
             || arguments.contains("-UITestTour") || arguments.contains("-UITestSkipSplash")
+            || arguments.contains("-UITestWidgets")
         if splash {
             // The design reel looks for the skip button after launch returns.
             // A playing video keeps the app busy until the splash is already gone.

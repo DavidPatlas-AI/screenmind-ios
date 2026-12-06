@@ -168,6 +168,45 @@ final class ScreenMindUITests: XCTestCase {
         again.buttons["שולחן אלון"].firstMatch.tap()
         XCTAssertTrue(again.buttons["הסר ממועדפים"].waitForExistence(timeout: 8))
         snap("05-favorite-kept")
+        again.terminate()
+
+        let home = launch(["-UITestSkipSplash"])
+        let favorites = home.buttons["מועדפים"]
+        XCTAssertTrue(favorites.waitForExistence(timeout: 8))
+        favorites.tap()
+        XCTAssertTrue(home.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 5))
+        snap("05b-favorites-home")
+    }
+
+    func testScreenshotActionSheetOffersReminderAndCopy() {
+        let app = launch(["-UITestSeed"])
+        let tile = app.buttons["שולחן אלון"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        tile.tap()
+        let actions = app.buttons["capture.actions"]
+        for _ in 0..<5 where !actions.isHittable { app.swipeUp() }
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.tap()
+        XCTAssertTrue(app.buttons["action.copyText"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["action.reminder"].exists)
+        XCTAssertTrue(app.buttons["action.event"].exists)
+        snap("41-action-sheet")
+    }
+
+    func testBrainSearchHighlightAndFocusSheet() {
+        let search = launch(["-UITestSeed", "-UITestBrainQuery", "מתכונים"])
+        XCTAssertTrue(search.tabBars.buttons["המוח"].waitForExistence(timeout: 8))
+        search.tabBars.buttons["המוח"].tap()
+        XCTAssertTrue(search.staticTexts["המוח"].waitForExistence(timeout: 6))
+        sleep(1)
+        snap("37-brain-search-highlight")
+
+        let focus = launch(["-UITestSeed", "-UITestBrainFocus"])
+        XCTAssertTrue(focus.tabBars.buttons["המוח"].waitForExistence(timeout: 8))
+        focus.tabBars.buttons["המוח"].tap()
+        XCTAssertTrue(focus.buttons["סגור"].waitForExistence(timeout: 8))
+        XCTAssertTrue(focus.staticTexts["למה זה מחובר"].waitForExistence(timeout: 5))
+        snap("38-brain-focus")
     }
 
     func testHomeDiscoveryOpensLocalMemoryChat() {
@@ -195,6 +234,21 @@ final class ScreenMindUITests: XCTestCase {
         for _ in 0..<5 where !note.exists { app.swipeUp() }
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         snap("06-settings-on-device")
+        let ai = app.descendants(matching: .any)["settings.ai"]
+        for _ in 0..<6 where !ai.exists { app.swipeUp() }
+        XCTAssertTrue(ai.waitForExistence(timeout: 5))
+        snap("39-ai-settings")
+    }
+
+    func testMockedCloudAnswerAppearsInTheAskField() {
+        let app = launch(["-UITestSeed", "-UITestAIMock"])
+        XCTAssertTrue(app.tabBars.buttons["המוח"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["המוח"].tap()
+        let suggestion = app.buttons["איזה מתכונים שמרתי?"]
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
+        suggestion.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "מהמודל")).firstMatch.waitForExistence(timeout: 8))
+        snap("40-ai-answer")
     }
 
     func testLargeTextAndDarkModeKeepTheTabsReachable() {
@@ -226,6 +280,17 @@ final class ScreenMindUITests: XCTestCase {
         XCTAssertTrue(app.buttons["המשך סריקה"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["העבר לנמחקו לאחרונה"].exists)
         snap("09-album-paused")
+    }
+
+    func testImportProgressGrowsTheGem() {
+        let app = launch(["-UITestReset", "-UITestAlbumRunning", "-UITestSkipSplash"])
+        let gem = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "הפנינה מתמלאת")).firstMatch
+        let appeared = gem.waitForExistence(timeout: 8)
+        snap("43-import-progress")
+        if !appeared {
+            let labels = app.staticTexts.allElementsBoundByIndex.prefix(24).map(\.label).joined(separator: " | ")
+            XCTFail("gem caption missing. visible: \(labels)")
+        }
     }
 
     func testCleanupRequiresVerifiedBackupBeforeDeletion() {
@@ -358,5 +423,14 @@ final class ScreenMindUITests: XCTestCase {
         empty.tabBars.buttons["המוח"].tap()
         XCTAssertTrue(empty.staticTexts["המוח מתמלא מצילומים."].waitForExistence(timeout: 5))
         snap("calm-empty-brain")
+    }
+
+    func testWidgetGalleryShowsTheNextReminderAndLiveActivity() {
+        let app = launch(["-UITestReset", "-UITestWidgets", "-UITestSkipSplash"])
+        XCTAssertTrue(app.staticTexts["3 לטיפול"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["24:59"].exists)
+        XCTAssertTrue(app.staticTexts["לבשל · ועוד 2"].exists)
+        XCTAssertTrue(app.staticTexts["סיימתי"].exists)
+        snap("42-widgets")
     }
 }
