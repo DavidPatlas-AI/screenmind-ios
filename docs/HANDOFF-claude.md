@@ -51,8 +51,18 @@ Commit message starts with `Phase 3:`. Do not redo this.
 - `פעולות מהצילום` on the detail screen (`capture.actions`) opens a sheet. `צור תזכורת` and `צור אירוע` use EventKit and ask for full access the first time. The title, date and time come from the on-device reading (`ScreenshotActions.draft`).
 - The sheet also opens an http(s) link, starts a call, copies the phone number, and copies the OCR text. Hebrew usage strings are `NSRemindersFullAccessUsageDescription` and `NSCalendarsFullAccessUsageDescription`.
 - Unit tests cover the prefill. The UI test snaps `41-action-sheet` and does not tap through the system permission dialog.
-- `a236d0c` did not compile: `dateToken` lives on `MemoryText`, not `FactExtractor`. The follow-up uses `MemoryText.dateToken` and keeps the stored capture title when it is non-empty (the reading would otherwise replace `פגישה` with the whole first line).
+- `a236d0c` did not compile: `dateToken` lives on `MemoryText`, not `FactExtractor`. `eae5cce` calls `MemoryText.dateToken` and keeps the stored capture title. `1fb0aef` trims the newline the phone pattern was swallowing.
 
-## Left after phase 3
+Phase 3 head is `1fb0aef`. iPhone 12 simulator run 47644208165 is green (97 unit tests, 20 UI tests, snap `41-action-sheet`). Swift checks run 47644208163 and pull request run 47644213500 are green. Personal IPA run 47644208102 is green. SHA-256 `f9e362af63a9f66bdbbf368ccd66866d8235d28e595dc5a83e214ea402a46aa3`.
 
-Phases 4–6: App Intents and Siri in the main app (`Ask Rembloom`, `Save last screenshot`, `What's due today`), keep Share plus the widget/Live Activity extension and embed both in the unsigned personal IPA (no third extension), batched screenshot import with a growing gem, and a 5,000-item graph performance test. Frame rate on a device is still unmeasured. Sideloadly: a free Apple ID allows few App IDs a week, so the personal build must stay at the main app plus at most the Share and Widget extensions.
+## Phase 4 — Siri and Share
+
+Commit message starts with `Phase 4:`. Do not redo this.
+
+- App Intents live in the main app only (`ScreenMind/RembloomIntents.swift`): `Ask Rembloom`, `Save last screenshot`, `What's due today`. `RembloomAppShortcuts` registers the three phrases. There is no Intents extension.
+- Ask and due-today read the vault on device (`MemoryAsk`, `TodayBoard`, tasks due today). Save last screenshot asks for Photos and writes the newest screenshot through `Vault`.
+- The existing Share extension also accepts an http(s) URL or plain text that contains one. It draws a still card, stores it in the App Group vault, and skips the Photos-delete step when there is no photo. `Shared/ShareIntake.swift` is the pure part the unit tests call.
+
+## Left after phase 4
+
+Phases 5–6: keep Share plus the widget/Live Activity extension and embed both in the unsigned personal IPA (no third extension), batched screenshot import with a growing gem, and a 5,000-item graph performance test. Frame rate on a device is still unmeasured. Sideloadly: a free Apple ID allows few App IDs a week, so the personal build must stay at the main app plus at most the Share and Widget extensions.

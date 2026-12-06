@@ -16,6 +16,7 @@
     "Shared/BackupEncryption.swift",
     "ScreenMind/BackupInspectionView.swift",
     "Shared/SpacePrompt.swift",
+    "Shared/ShareIntake.swift",
     "ScreenMind/ScreenMindApp.swift",
     "ScreenMind/NativeLibrary.swift",
     "ScreenMind/PhotoService.swift",
@@ -54,12 +55,14 @@
     "ScreenMind/TodayBridge.swift",
     "ScreenMind/NeuralGraph.swift",
     "ScreenMind/ScreenshotActions.swift",
+    "ScreenMind/RembloomIntents.swift",
     "Shared/TodaySnapshot.swift"
   ],
   "shareFiles": [
     "Shared/Capture.swift",
     "Shared/Vault.swift",
     "Shared/SpacePrompt.swift",
+    "Shared/ShareIntake.swift",
     "ShareExtension/ShareViewController.swift"
   ],
   "widgetFiles": [
@@ -73,7 +76,8 @@
     "ScreenMindTests/ScreenMindTests.swift",
     "ScreenMindTests/NeuralGraphTests.swift",
     "ScreenMindTests/AIAssistantTests.swift",
-    "ScreenMindTests/ScreenshotActionTests.swift"
+    "ScreenMindTests/ScreenshotActionTests.swift",
+    "ScreenMindTests/RembloomIntentTests.swift"
   ],
   "uiTestFiles": [
     "ScreenMindUITests/ScreenMindUITests.swift"
