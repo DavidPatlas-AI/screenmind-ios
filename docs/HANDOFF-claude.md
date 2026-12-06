@@ -1,6 +1,6 @@
 # Handoff for Claude
 
-Branch `claude-handoff/v3-continue`, cut from `origin/claude/v3-fixes` at `da09d16`. Do not push to `claude/v3-fixes`.
+Branch `claude-handoff/v3-continue`. Parent is `origin/claude/v3-fixes` at `da09d16`. The continuation commit is `093e5c6`. Do not push to `claude/v3-fixes`.
 
 ```
 git fetch && git checkout claude-handoff/v3-continue
