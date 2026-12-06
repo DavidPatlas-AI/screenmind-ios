@@ -168,6 +168,30 @@ final class ScreenMindUITests: XCTestCase {
         again.buttons["שולחן אלון"].firstMatch.tap()
         XCTAssertTrue(again.buttons["הסר ממועדפים"].waitForExistence(timeout: 8))
         snap("05-favorite-kept")
+        again.terminate()
+
+        let home = launch(["-UITestSkipSplash"])
+        let favorites = home.buttons["מועדפים"]
+        XCTAssertTrue(favorites.waitForExistence(timeout: 8))
+        favorites.tap()
+        XCTAssertTrue(home.buttons["שולחן אלון"].firstMatch.waitForExistence(timeout: 5))
+        snap("05b-favorites-home")
+    }
+
+    func testBrainSearchHighlightAndFocusSheet() {
+        let search = launch(["-UITestSeed", "-UITestBrainQuery", "מתכונים"])
+        XCTAssertTrue(search.tabBars.buttons["המוח"].waitForExistence(timeout: 8))
+        search.tabBars.buttons["המוח"].tap()
+        XCTAssertTrue(search.staticTexts["המוח"].waitForExistence(timeout: 6))
+        sleep(1)
+        snap("37-brain-search-highlight")
+
+        let focus = launch(["-UITestSeed", "-UITestBrainFocus"])
+        XCTAssertTrue(focus.tabBars.buttons["המוח"].waitForExistence(timeout: 8))
+        focus.tabBars.buttons["המוח"].tap()
+        XCTAssertTrue(focus.buttons["סגור"].waitForExistence(timeout: 8))
+        XCTAssertTrue(focus.staticTexts["למה זה מחובר"].waitForExistence(timeout: 5))
+        snap("38-brain-focus")
     }
 
     func testHomeDiscoveryOpensLocalMemoryChat() {

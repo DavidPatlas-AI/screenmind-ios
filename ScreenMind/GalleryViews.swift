@@ -653,7 +653,16 @@ struct AskMemoryView: View {
             }
         }
         .onChange(of: turns.count) { _, _ in showMap = false }
-        .onAppear { consumeDraft() }
+        .onAppear {
+            consumeDraft()
+            if question.isEmpty, let query = UITestLaunch.brainQuery { question = query }
+            if focus == nil, UITestLaunch.brainFocus {
+                let model = NeuralGraph.build(from: library.captures)
+                focus = model.nodes.first { node in
+                    model.links.contains { $0.from == node.id || $0.to == node.id }
+                } ?? model.nodes.first
+            }
+        }
         .onChange(of: nonce) { _, _ in consumeDraft() }
         .sensoryFeedback(.success, trigger: turns.count)
     }

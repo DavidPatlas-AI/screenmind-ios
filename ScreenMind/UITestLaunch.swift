@@ -27,6 +27,26 @@ enum UITestLaunch {
         return nil
     }
 
+    /// A query that lights the brain map without sending the question.
+    static var brainQuery: String? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-UITestBrainQuery"), arguments.count > index + 1 else { return nil }
+        return arguments[index + 1]
+        #else
+        return nil
+        #endif
+    }
+
+    /// Opens the focus sheet on the first node, since the map ignores taps during UI tests.
+    static var brainFocus: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-UITestBrainFocus")
+        #else
+        false
+        #endif
+    }
+
     static func prepare(_ vault: Vault) throws {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
