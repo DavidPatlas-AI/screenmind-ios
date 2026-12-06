@@ -41,7 +41,6 @@ struct WidgetGalleryPreview: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(id)
     }
 }
