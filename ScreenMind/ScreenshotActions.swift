@@ -37,7 +37,7 @@ enum ScreenshotActions {
         let raw = String(text[range])
         let digits = raw.filter(\.isNumber)
         guard (9...15).contains(digits.count) else { return nil }
-        return raw.trimmingCharacters(in: .whitespaces)
+        return raw.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func firstLink(in text: String) -> URL? {
