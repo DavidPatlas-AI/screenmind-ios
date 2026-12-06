@@ -51,6 +51,7 @@ Commit message starts with `Phase 3:`. Do not redo this.
 - `פעולות מהצילום` on the detail screen (`capture.actions`) opens a sheet. `צור תזכורת` and `צור אירוע` use EventKit and ask for full access the first time. The title, date and time come from the on-device reading (`ScreenshotActions.draft`).
 - The sheet also opens an http(s) link, starts a call, copies the phone number, and copies the OCR text. Hebrew usage strings are `NSRemindersFullAccessUsageDescription` and `NSCalendarsFullAccessUsageDescription`.
 - Unit tests cover the prefill. The UI test snaps `41-action-sheet` and does not tap through the system permission dialog.
+- `a236d0c` did not compile: `dateToken` lives on `MemoryText`, not `FactExtractor`. The follow-up uses `MemoryText.dateToken` and keeps the stored capture title when it is non-empty (the reading would otherwise replace `פגישה` with the whole first line).
 
 ## Left after phase 3
 

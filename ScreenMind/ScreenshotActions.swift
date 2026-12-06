@@ -18,9 +18,11 @@ enum ScreenshotActions {
         let dateFact = card.understanding.facts.first { $0.kind == .date }?.raw
         let linkFact = card.understanding.facts.first { $0.kind == .link }?.raw
         let link = (linkFact.flatMap { URL(string: $0) }) ?? firstLink(in: source)
+        let stored = capture.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = stored.isEmpty ? (card.title.isEmpty ? "צילום מסך" : card.title) : stored
         return ScreenshotActionDraft(
-            title: card.title.isEmpty ? "צילום מסך" : card.title,
-            due: date(from: dateFact ?? FactExtractor.dateToken(in: source), time: timeToken(in: source), now: now, calendar: calendar),
+            title: title,
+            due: date(from: dateFact ?? MemoryText.dateToken(in: source), time: timeToken(in: source), now: now, calendar: calendar),
             link: link,
             phone: phone(in: source),
             text: capture.text
