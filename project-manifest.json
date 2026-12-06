@@ -33,6 +33,7 @@
     "ScreenMind/ProjectStory.swift",
     "ScreenMind/AIArticleView.swift",
     "ScreenMind/AIAnswerView.swift",
+    "ScreenMind/AIAssistant.swift",
     "ScreenMind/LibraryViews.swift",
     "ScreenMind/ReviewFlow.swift",
     "ScreenMind/CaptureDetail.swift",
@@ -69,7 +70,8 @@
   ],
   "testFiles": [
     "ScreenMindTests/ScreenMindTests.swift",
-    "ScreenMindTests/NeuralGraphTests.swift"
+    "ScreenMindTests/NeuralGraphTests.swift",
+    "ScreenMindTests/AIAssistantTests.swift"
   ],
   "uiTestFiles": [
     "ScreenMindUITests/ScreenMindUITests.swift"

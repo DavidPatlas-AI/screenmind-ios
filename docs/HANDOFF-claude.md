@@ -31,6 +31,17 @@ Commit message starts with `Phase 1:`. Do not redo these.
 - `NeuralGraph.build` caches by a fingerprint of the library, so keystrokes do not rebuild the graph. The ask field waits 180ms before relighting the map. Links are the strongest shared-capture pairs, capped at 18, and duplicate capture ids do not crash.
 - Unit tests: `ScreenMindTests/NeuralGraphTests.swift`.
 
-## Left after phase 1
+Phase 1 CI on `dd66e12` was green: Swift checks, simulator, and personal IPA run 47636244404, SHA-256 `7c733c3be4fb2b42186bf8bda595cd54caaf5f9d73fb268193098bfeaf11adf9`.
 
-Phases 2–6 of the owner round (opt-in AI, EventKit actions, App Intents and Share, widgets and Live Activity in the personal IPA, batched import and a 5,000-item performance test). Frame rate on a device is still unmeasured. The map is still one Canvas.
+## Phase 2 — opt-in AI
+
+Commit message starts with `Phase 2:`. Do not redo this.
+
+- Settings section `בינה מלאכותית` (`settings.ai`). Default is Off. Grok uses `https://api.x.ai/v1/chat/completions` (`grok-3`). Gemini uses the Generative Language API (`gemini-2.0-flash`) with the key in the `x-goog-api-key` header, not the URL.
+- The key is saved only through `AIKeychainStore` (`app.screenmind.next.ai`). It is not written to UserDefaults, the repo, or logs. `AIPreferences` stores only `off` / `grok` / `gemini`.
+- Questions retrieve the top local matches and send their OCR text and summary, not the image and not the rest of the library. A failed or offline call falls back to `MemoryAsk`. Answers and readings are cached in memory. `נתח את הצילומים` writes `whySaved` and `cloudInsight` onto the capture via the existing `AIAnalysis` fields (optional, so old vaults still decode).
+- Tests use `ScriptedAITransport` and `MemorySecretStore`. UI tests pass `-UITestAIMock`; every other `-UITest` launch forces the provider off. Snaps: `39-ai-settings`, `40-ai-answer`.
+
+## Left after phase 2
+
+Phases 3–6: EventKit reminder and calendar actions, App Intents and Siri in the main app, Share plus widgets and Live Activity embedded in the personal IPA (at most those two extensions), batched screenshot import and a 5,000-item graph performance test. Frame rate on a device is still unmeasured.

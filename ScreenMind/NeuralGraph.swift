@@ -258,6 +258,19 @@ enum NeuralGraph {
                 targetID: TodayBoard.actions(active).first?.capture.id ?? TodayBoard.forgotten(active).first?.id
             ))
         }
+        if let line = active.compactMap({ $0.currentAIAnalysis?.cloudInsight }).first(where: { !$0.isEmpty }) {
+            rows.insert(BrainInsightCard(
+                id: "cloud",
+                nodeID: nil,
+                icon: "V3IconSparkle",
+                red: 0.84, green: 1, blue: 0.24,
+                title: line,
+                subtitle: active.compactMap { $0.currentAIAnalysis?.whySaved }.first ?? "מקריאה עם בינה מלאכותית",
+                primary: nil,
+                secondary: "אחר כך",
+                primaryKind: .focus
+            ), at: 0)
+        }
         return Array(rows.prefix(4))
     }
 

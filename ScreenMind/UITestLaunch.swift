@@ -47,6 +47,28 @@ enum UITestLaunch {
         #endif
     }
 
+    /// UI tests that opt into a fake Grok answer. Every other UI launch forces the provider off
+    /// so a previous test cannot leave a cloud key active.
+    static func configureCloudForTests() {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains(where: { $0.hasPrefix("-UITest") }) else { return }
+        CloudMemory.resetCache()
+        if arguments.contains("-UITestAIMock") {
+            AIPreferences.provider = .grok
+            let store = MemorySecretStore()
+            try? store.save("ui-test-key", account: AISecrets.account(.grok))
+            AISecrets.store = store
+            let content = "{\"sentence\":\"מצאתי תשובה מהמודל על המתכונים.\",\"ids\":[]}"
+            let envelope: [String: Any] = ["choices": [["message": ["content": content]]]]
+            let data = (try? JSONSerialization.data(withJSONObject: envelope)) ?? Data()
+            CloudMemory.transport = ScriptedAITransport(payload: data)
+        } else {
+            AIPreferences.provider = .off
+        }
+        #endif
+    }
+
     static func prepare(_ vault: Vault) throws {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments

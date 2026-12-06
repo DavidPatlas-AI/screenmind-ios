@@ -219,6 +219,21 @@ final class ScreenMindUITests: XCTestCase {
         for _ in 0..<5 where !note.exists { app.swipeUp() }
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         snap("06-settings-on-device")
+        let ai = app.descendants(matching: .any)["settings.ai"]
+        for _ in 0..<6 where !ai.exists { app.swipeUp() }
+        XCTAssertTrue(ai.waitForExistence(timeout: 5))
+        snap("39-ai-settings")
+    }
+
+    func testMockedCloudAnswerAppearsInTheAskField() {
+        let app = launch(["-UITestSeed", "-UITestAIMock"])
+        XCTAssertTrue(app.tabBars.buttons["המוח"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["המוח"].tap()
+        let suggestion = app.buttons["איזה מתכונים שמרתי?"]
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 8))
+        suggestion.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "מהמודל")).firstMatch.waitForExistence(timeout: 8))
+        snap("40-ai-answer")
     }
 
     func testLargeTextAndDarkModeKeepTheTabsReachable() {

@@ -499,7 +499,7 @@ struct AskMemoryView: View {
     private struct AskTurn: Identifiable {
         let id = UUID()
         let question: String
-        let answer: MemoryAnswer
+        var answer: MemoryAnswer
         var smart: SmartSearchResult?
         var searching: Bool
     }
@@ -799,6 +799,10 @@ struct AskMemoryView: View {
         let snapshot = library.captures
         let id = turn.id
         Task {
+            let cloud = await CloudMemory.answer(question: text, captures: snapshot)
+            if cloud.usedCloud, let index = turns.firstIndex(where: { $0.id == id }) {
+                turns[index].answer = MemoryAnswer(sentence: cloud.sentence, ids: cloud.ids.isEmpty ? turns[index].answer.ids : cloud.ids, suggestion: nil)
+            }
             let result = await SmartSearchEngine.shared.search(text, captures: snapshot)
             guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
             turns[index].smart = result
