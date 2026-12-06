@@ -178,6 +178,21 @@ final class ScreenMindUITests: XCTestCase {
         snap("05b-favorites-home")
     }
 
+    func testScreenshotActionSheetOffersReminderAndCopy() {
+        let app = launch(["-UITestSeed"])
+        let tile = app.buttons["שולחן אלון"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        tile.tap()
+        let actions = app.buttons["capture.actions"]
+        for _ in 0..<5 where !actions.isHittable { app.swipeUp() }
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.tap()
+        XCTAssertTrue(app.buttons["action.copyText"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["action.reminder"].exists)
+        XCTAssertTrue(app.buttons["action.event"].exists)
+        snap("41-action-sheet")
+    }
+
     func testBrainSearchHighlightAndFocusSheet() {
         let search = launch(["-UITestSeed", "-UITestBrainQuery", "מתכונים"])
         XCTAssertTrue(search.tabBars.buttons["המוח"].waitForExistence(timeout: 8))

@@ -42,6 +42,16 @@ Commit message starts with `Phase 2:`. Do not redo this.
 - Questions retrieve the top local matches and send their OCR text and summary, not the image and not the rest of the library. A failed or offline call falls back to `MemoryAsk`. Answers and readings are cached in memory. `נתח את הצילומים` writes `whySaved` and `cloudInsight` onto the capture via the existing `AIAnalysis` fields (optional, so old vaults still decode).
 - Tests use `ScriptedAITransport` and `MemorySecretStore`. UI tests pass `-UITestAIMock`; every other `-UITest` launch forces the provider off. Snaps: `39-ai-settings`, `40-ai-answer`.
 
-## Left after phase 2
+Phase 2 head after the answer fix is `805aa08`. Swift checks, the iPhone 12 simulator suite, and personal IPA run 47639946354 are green. SHA-256 `307c7b02d4934c4b720fcf57122550478f8ff3f3f9166c26a36f492ec726f06c`.
 
-Phases 3–6: EventKit reminder and calendar actions, App Intents and Siri in the main app, Share plus widgets and Live Activity embedded in the personal IPA (at most those two extensions), batched screenshot import and a 5,000-item graph performance test. Frame rate on a device is still unmeasured.
+## Phase 3 — actions from a screenshot
+
+Commit message starts with `Phase 3:`. Do not redo this.
+
+- `פעולות מהצילום` on the detail screen (`capture.actions`) opens a sheet. `צור תזכורת` and `צור אירוע` use EventKit and ask for full access the first time. The title, date and time come from the on-device reading (`ScreenshotActions.draft`).
+- The sheet also opens an http(s) link, starts a call, copies the phone number, and copies the OCR text. Hebrew usage strings are `NSRemindersFullAccessUsageDescription` and `NSCalendarsFullAccessUsageDescription`.
+- Unit tests cover the prefill. The UI test snaps `41-action-sheet` and does not tap through the system permission dialog.
+
+## Left after phase 3
+
+Phases 4–6: App Intents and Siri in the main app (`Ask Rembloom`, `Save last screenshot`, `What's due today`), keep Share plus the widget/Live Activity extension and embed both in the unsigned personal IPA (no third extension), batched screenshot import with a growing gem, and a 5,000-item graph performance test. Frame rate on a device is still unmeasured. Sideloadly: a free Apple ID allows few App IDs a week, so the personal build must stay at the main app plus at most the Share and Widget extensions.

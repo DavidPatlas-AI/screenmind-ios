@@ -53,6 +53,7 @@
     "ScreenMind/SmartSearch.swift",
     "ScreenMind/TodayBridge.swift",
     "ScreenMind/NeuralGraph.swift",
+    "ScreenMind/ScreenshotActions.swift",
     "Shared/TodaySnapshot.swift"
   ],
   "shareFiles": [
@@ -71,7 +72,8 @@
   "testFiles": [
     "ScreenMindTests/ScreenMindTests.swift",
     "ScreenMindTests/NeuralGraphTests.swift",
-    "ScreenMindTests/AIAssistantTests.swift"
+    "ScreenMindTests/AIAssistantTests.swift",
+    "ScreenMindTests/ScreenshotActionTests.swift"
   ],
   "uiTestFiles": [
     "ScreenMindUITests/ScreenMindUITests.swift"
