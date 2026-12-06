@@ -502,6 +502,7 @@ struct AskMemoryView: View {
         var answer: MemoryAnswer
         var smart: SmartSearchResult?
         var searching: Bool
+        var usedCloud = false
     }
 
     var body: some View {
@@ -802,6 +803,7 @@ struct AskMemoryView: View {
             let cloud = await CloudMemory.answer(question: text, captures: snapshot)
             if cloud.usedCloud, let index = turns.firstIndex(where: { $0.id == id }) {
                 turns[index].answer = MemoryAnswer(sentence: cloud.sentence, ids: cloud.ids.isEmpty ? turns[index].answer.ids : cloud.ids, suggestion: nil)
+                turns[index].usedCloud = true
             }
             let result = await SmartSearchEngine.shared.search(text, captures: snapshot)
             guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
@@ -811,6 +813,7 @@ struct AskMemoryView: View {
     }
 
     private func sentence(for turn: AskTurn) -> String {
+        if turn.usedCloud { return turn.answer.sentence }
         guard let smart = turn.smart, !smart.hits.isEmpty else { return turn.answer.sentence }
         if smart.hits.count == 1 { return "מצאתי צילום אחד שמתאים." }
         return "מצאתי \(smart.hits.count) צילומים שמתאימים, מהקרוב ביותר."
