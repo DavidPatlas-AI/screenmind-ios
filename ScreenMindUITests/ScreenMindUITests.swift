@@ -417,9 +417,9 @@ final class ScreenMindUITests: XCTestCase {
     func testWidgetGalleryShowsTheNextReminderAndLiveActivity() {
         let app = launch(["-UITestReset", "-UITestWidgets", "-UITestSkipSplash"])
         XCTAssertTrue(app.staticTexts["3 לטיפול"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["widget.home"].exists)
         XCTAssertTrue(app.staticTexts["24:59"].exists)
-        XCTAssertTrue(app.staticTexts["widget.live"].exists)
+        XCTAssertTrue(app.staticTexts["לבשל · ועוד 2"].exists)
+        XCTAssertTrue(app.staticTexts["סיימתי"].exists)
         snap("42-widgets")
     }
 }
