@@ -22,7 +22,7 @@ final class GraphPerformanceTests: XCTestCase {
         let started = Date()
         let model = NeuralGraph.build(from: captures)
         let elapsed = Date().timeIntervalSince(started)
-        let used = ResidentMemory.bytes &- before
+        let used = Int64(ResidentMemory.bytes) - Int64(before)
         XCTAssertEqual(captures.count, 5_000)
         XCTAssertFalse(model.nodes.isEmpty)
         XCTAssertLessThanOrEqual(model.nodes.count, 12)
