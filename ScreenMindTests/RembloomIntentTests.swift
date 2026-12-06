@@ -28,13 +28,13 @@ final class RembloomIntentTests: XCTestCase {
         XCTAssertEqual(RembloomShortcuts.dueToday(captures: []), "הכול רגוע בינתיים.")
     }
 
-    func testSharedURLBecomesAVaultImageAndRejectsOtherSchemes() {
+    func testSharedURLBecomesAVaultImageAndRejectsOtherSchemes() throws {
         XCTAssertNil(ShareIntake.accepted(URL(string: "file:///tmp/a")!))
         XCTAssertNil(ShareIntake.webURL(in: "תתקשר מחר"))
-        let url = ShareIntake.webURL(in: "ראו https://example.com/room היום")!
+        let url = try XCTUnwrap(ShareIntake.webURL(in: "ראו https://example.com/room היום"))
         XCTAssertEqual(url.host, "example.com")
         let png = try XCTUnwrap(ShareIntake.cardPNG(for: url))
-        XCTAssertNoThrow(try Vault.validateSourceImage(png))
+        try Vault.validateSourceImage(png)
         XCTAssertEqual(ShareIntake.title(for: url), "example.com")
         let again = try XCTUnwrap(ShareIntake.cardPNG(for: url))
         XCTAssertEqual(png, again)
