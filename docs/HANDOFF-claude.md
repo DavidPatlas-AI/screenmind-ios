@@ -72,10 +72,20 @@ Commit message starts with `Phase 5:`. Do not redo this. Do not add a third exte
 
 - One widget extension (`RembloomWidgets`) already hosts the home and lock widget and the Live Activity. The home widget shows the next item and `N לטיפול`. The lock families show the next title and the remaining count. `NSSupportsLiveActivities` is set on the widget plist as well as the app.
 - `ספירה` on the first Today row starts a 25-minute Live Activity when activities are allowed. UI tests hide that button so the Today layout stays still.
-- `-UITestWidgets` shows `WidgetGalleryPreview` and snaps `42-widgets` (home card, lock card, countdown `24:59`). XCUITest cannot open the SpringBoard widget, so this is the simulator proof of that layout.
+- `-UITestWidgets` presents `WidgetGalleryPreview` with `fullScreenCover` and snaps `42-widgets`. The test looks for the text `3 לטיפול` and the countdown `24:59`. An overlay did not enter the accessibility tree. `b57e9b9` dropped the test method; `597313c` puts it back. XCUITest cannot open the SpringBoard widget.
 - The personal generator keeps Share and Widgets embedded. Bundle ids are `app.screenmind.next.personal`, `.personal.share`, and `.personal.widgets`. Entitlements still request `group.app.screenmind.next`. `scripts/build-personal-ipa.sh` requires exactly those two appex files.
 - Sideloadly / AltStore: a free Apple ID allows few App IDs a week and the install expires in 7 days. Use the same Apple ID for updates. The free account may refuse the App Group; without it the share extension and the widget cannot see the vault. Do not add another extension to work around that. The Hebrew notes are in `INSTALL-IPHONE-WINDOWS.md`.
 
-## Left after phase 5
+Phase 5 head is `215703f`. Swift checks run 47658577171 and pull request run 47658581446 are green. iPhone 12 simulator run 47658577179 is green (snap `42-widgets`). Personal IPA run 47658577121 is green and contains `ScreenMindShare.appex` and `RembloomWidgets.appex`. SHA-256 `2f3e0e5112053fe5dcecc5dd065d906adc402fbf503403847554d61687f42c97`.
 
-Phase 6: the album scan is already a resumable batch of 4 with OCR in `Task.detached`. Still to land: the home gem grows while that scan runs, and a performance test that builds the neural graph for 5,000 synthetic captures and records time and resident memory. Frame rate on a device is still unmeasured.
+## Phase 6 — import progress and the 5,000-item graph
+
+Commit message starts with `Phase 6:`. Do not redo this.
+
+- The full screenshot pass (`scanAllScreenshots`) is still resumable through `scan-ledger.json`. Each batch is at most `AlbumPlan.batchSize` (4). `AlbumImport.prepare` reads and runs OCR for that batch off the main actor (`TextRecognition.recognizeSync` inside the task group), then the library commit stays serial.
+- While the scan is running the home gem scales with `albumScan.fraction` and the caption is `הפנינה מתמלאת · N מתוך M`. The UI test snaps `43-import-progress` with the seeded 400 of 2,500.
+- `GraphPerformanceTests` builds `NeuralGraph` for 5,000 synthetic captures and fails if that takes 12 seconds or grows resident memory by 300 MB. The assertion message records the measured seconds and bytes.
+
+## Left after phase 6
+
+Frame rate on a device is still unmeasured. A free Apple ID may refuse the App Group when Sideloadly signs the two extensions; that is a signing limit, not a missing target. Do not add a third extension.

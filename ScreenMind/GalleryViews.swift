@@ -104,6 +104,8 @@ struct MemoryGallery: View {
         let level = max(1, (shots + step - 1) / step)
         let remain = shots % step == 0 ? step : step - shots % step
         let today = TodayBoard.actions(library.captures).count + TodayBoard.forgotten(library.captures).count
+        let scanning = library.albumScan.status == .running && library.albumScan.total > 0
+        let growth = scanning ? max(0.55, library.albumScan.fraction) : 1
         return VStack(spacing: 8) {
             Text("Rembloom")
                 .font(.system(size: 22, weight: .heavy))
@@ -118,12 +120,15 @@ struct MemoryGallery: View {
                     .resizable()
                     .scaledToFit()
                     .frame(height: 132)
+                    .scaleEffect(growth, anchor: .bottom)
                     .shadow(color: Color(red: 0.24, green: 0.47, blue: 1).opacity(0.45), radius: 18, y: 8)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 148)
             .accessibilityHidden(true)
-            Text("הפנינה שלך גדלה · רמה \(level) · עוד \(remain) צילומים לרמה הבאה")
+            Text(scanning
+                 ? "הפנינה מתמלאת · \(library.albumScan.done) מתוך \(library.albumScan.total)"
+                 : "הפנינה שלך גדלה · רמה \(level) · עוד \(remain) צילומים לרמה הבאה")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color(red: 0.78, green: 0.88, blue: 1).opacity(0.78))
                 .multilineTextAlignment(.center)

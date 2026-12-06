@@ -78,7 +78,8 @@
     "ScreenMindTests/NeuralGraphTests.swift",
     "ScreenMindTests/AIAssistantTests.swift",
     "ScreenMindTests/ScreenshotActionTests.swift",
-    "ScreenMindTests/RembloomIntentTests.swift"
+    "ScreenMindTests/RembloomIntentTests.swift",
+    "ScreenMindTests/GraphPerformanceTests.swift"
   ],
   "uiTestFiles": [
     "ScreenMindUITests/ScreenMindUITests.swift"

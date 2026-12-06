@@ -223,6 +223,54 @@ final class ScanGate {
     var cancel = false
 }
 
+/// Reads and recognizes a small batch away from the main actor. The library commit stays serial.
+enum AlbumImport {
+    struct Shot: Sendable {
+        var identifier: String
+        var jpeg: Data?
+        var fingerprint: UInt64?
+        var created: Date?
+        var reading: TextResult?
+    }
+
+    static func prepare(_ identifiers: [String]) async -> [Shot] {
+        await withTaskGroup(of: Shot.self) { group in
+            for identifier in identifiers {
+                group.addTask { await one(identifier) }
+            }
+            var shots: [Shot] = []
+            for await shot in group { shots.append(shot) }
+            let order = Dictionary(uniqueKeysWithValues: identifiers.enumerated().map { ($1, $0) })
+            return shots.sorted { (order[$0.identifier] ?? 0) < (order[$1.identifier] ?? 0) }
+        }
+    }
+
+    private static let recognition = NSLock()
+
+    private static func one(_ identifier: String) async -> Shot {
+        guard let asset = PhotoService.asset(id: identifier) else {
+            return Shot(identifier: identifier, jpeg: nil, fingerprint: nil, created: nil, reading: nil)
+        }
+        let created = asset.creationDate
+        do {
+            let image = try await PhotoService.downscaled(asset, maxPixel: AlbumPlan.maxPixel)
+            let encoded: Data? = autoreleasepool { ScreenshotPixels.jpeg(image) }
+            let fingerprint: UInt64? = autoreleasepool {
+                guard let pixels = ScreenshotPixels.grayscale(image) else { return nil }
+                return ImageFingerprint.dHash(pixels: pixels, width: 9, height: 8)
+            }
+            let reading: TextResult? = encoded.flatMap { data in
+                recognition.lock()
+                defer { recognition.unlock() }
+                return try? TextRecognition.recognizeSync(data)
+            }
+            return Shot(identifier: identifier, jpeg: encoded, fingerprint: fingerprint, created: created, reading: reading)
+        } catch {
+            return Shot(identifier: identifier, jpeg: nil, fingerprint: nil, created: created, reading: nil)
+        }
+    }
+}
+
 extension NativeLibrary {
     func scanAllScreenshots() async {
         guard !busy, !scanLoopActive, albumLedger.status != .running, let vault else { return }
@@ -289,11 +337,13 @@ extension NativeLibrary {
                 albumScan.finishedToken += 1
                 return
             }
-            for identifier in batch {
+            // Up to AlbumPlan.batchSize shots are read and recognized at once, off the main actor.
+            let shots = await AlbumImport.prepare(batch)
+            for shot in shots {
                 if Task.isCancelled || scanGate.cancel || scanGate.pause { break }
                 let started = Date()
                 var shares: [(Capture, UInt64)] = []
-                _ = await ingest(identifier, vault: vault, shares: &shares, createIfUnmatched: true, holdForRetry: false)
+                _ = commit(shot, vault: vault, shares: &shares, createIfUnmatched: true, holdForRetry: false)
                 done += 1
                 albumLedger.durations.append(Date().timeIntervalSince(started))
                 if albumLedger.durations.count > 30 { albumLedger.durations.removeFirst(albumLedger.durations.count - 30) }
@@ -610,41 +660,54 @@ extension NativeLibrary {
 
     @discardableResult
     private func ingest(_ identifier: String, vault: Vault, shares: inout [(Capture, UInt64)], createIfUnmatched: Bool, holdForRetry: Bool = false) async -> Bool {
-        guard let asset = PhotoService.asset(id: identifier) else {
-            return noteFreshFailure(identifier, createIfUnmatched: createIfUnmatched, holdForRetry: holdForRetry)
+        let shot = await AlbumImport.prepare([identifier]).first ?? AlbumImport.Shot(identifier: identifier, jpeg: nil, fingerprint: nil, created: nil, reading: nil)
+        return commit(shot, vault: vault, shares: &shares, createIfUnmatched: createIfUnmatched, holdForRetry: holdForRetry)
+    }
+
+    /// Saves one prepared shot. Image bytes and OCR already happened off the main actor.
+    private func commit(_ shot: AlbumImport.Shot, vault: Vault, shares: inout [(Capture, UInt64)], createIfUnmatched: Bool, holdForRetry: Bool) -> Bool {
+        guard let jpeg = shot.jpeg else {
+            return noteFreshFailure(shot.identifier, createIfUnmatched: createIfUnmatched, holdForRetry: holdForRetry)
         }
+        if let fingerprint = shot.fingerprint, let created = shot.created,
+           let claimed = claimShare(fingerprint: fingerprint, created: created, shares: shares) {
+            guard let stored = try? vault.update(claimed.id, change: { current in
+                current.photoIdentifier = shot.identifier
+                current.photoCreatedAt = created
+            }) else {
+                return noteFreshFailure(shot.identifier, createIfUnmatched: createIfUnmatched, holdForRetry: holdForRetry)
+            }
+            albumLedger.fingerprints[stored.id] = fingerprint
+            storeCapture(stored)
+            albumLedger.processed.insert(shot.identifier)
+            shares.removeAll { $0.0.id == claimed.id }
+            albumLedger.failed.remove(shot.identifier)
+            return true
+        }
+        guard createIfUnmatched else { return false }
         do {
-            let image = try await PhotoService.downscaled(asset, maxPixel: AlbumPlan.maxPixel)
-            let encoded: Data? = autoreleasepool { ScreenshotPixels.jpeg(image) }
-            let fingerprint: UInt64? = autoreleasepool {
-                guard let pixels = ScreenshotPixels.grayscale(image) else { return nil }
-                return ImageFingerprint.dHash(pixels: pixels, width: 9, height: 8)
-            }
-            guard let encoded else { throw NativeError.message("לא הצלחתי להקטין את הצילום.") }
-            if let fingerprint, let created = asset.creationDate,
-               let claimed = claimShare(fingerprint: fingerprint, created: created, shares: shares) {
-                let stored = try vault.update(claimed.id) { $0.photoIdentifier = identifier; $0.photoCreatedAt = asset.creationDate }
-                albumLedger.fingerprints[stored.id] = fingerprint
-                storeCapture(stored)
-                albumLedger.processed.insert(identifier)
-                shares.removeAll { $0.0.id == claimed.id }
-                albumLedger.failed.remove(identifier)
-                return true
-            }
-            guard createIfUnmatched else { return false }
-            let capture = try vault.save(data: encoded, name: "screenshot.jpg", photoIdentifier: identifier, source: "album", photoCreationDate: asset.creationDate)
-            if let fingerprint { albumLedger.fingerprints[capture.id] = fingerprint }
-            var stored = capture
-            if capture.textStatus == "pending" {
-                do { stored = try await recognize(capture, data: encoded) }
-                catch { stored = (try? vault.update(capture.id) { $0.textStatus = "failed" }) ?? capture }
+            var stored = try vault.save(data: jpeg, name: "screenshot.jpg", photoIdentifier: shot.identifier, source: "album", photoCreationDate: shot.created)
+            if let fingerprint = shot.fingerprint { albumLedger.fingerprints[stored.id] = fingerprint }
+            if let reading = shot.reading, stored.textStatus == "pending" {
+                stored = (try? vault.update(stored.id) { current in
+                    current.text = reading.text
+                    if current.title.isEmpty || current.title == "צילום חדש" { current.title = reading.title }
+                    current.textStatus = reading.text.isEmpty ? "noText" : "complete"
+                    if current.reviewedAt == nil {
+                        let card = MemoryReading.present(current)
+                        current.summary = card.summary.isEmpty ? nil : String(card.summary.prefix(280))
+                    }
+                }) ?? stored
+                hebrewRecognitionSupported = reading.hebrewSupported
+            } else if stored.textStatus == "pending" {
+                stored = (try? vault.update(stored.id) { $0.textStatus = "failed" }) ?? stored
             }
             storeCapture(stored)
-            albumLedger.processed.insert(identifier)
-            albumLedger.failed.remove(identifier)
+            albumLedger.processed.insert(shot.identifier)
+            albumLedger.failed.remove(shot.identifier)
             return true
         } catch {
-            return noteFreshFailure(identifier, createIfUnmatched: createIfUnmatched, holdForRetry: holdForRetry)
+            return noteFreshFailure(shot.identifier, createIfUnmatched: createIfUnmatched, holdForRetry: holdForRetry)
         }
     }
 

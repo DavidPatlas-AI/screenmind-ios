@@ -282,6 +282,12 @@ final class ScreenMindUITests: XCTestCase {
         snap("09-album-paused")
     }
 
+    func testImportProgressGrowsTheGem() {
+        let app = launch(["-UITestReset", "-UITestAlbumRunning", "-UITestSkipSplash"])
+        XCTAssertTrue(app.staticTexts["הפנינה מתמלאת · 400 מתוך 2500"].waitForExistence(timeout: 8))
+        snap("43-import-progress")
+    }
+
     func testCleanupRequiresVerifiedBackupBeforeDeletion() {
         let app = launch(["-UITestSeed"])
         app.tabBars.buttons["היום שלי"].tap()
