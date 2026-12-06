@@ -98,8 +98,8 @@ struct RembloomAppShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: AskRembloomIntent(),
             phrases: [
-                "Ask \(.applicationName) \(\.$question)",
-                "שאל את \(.applicationName) \(\.$question)"
+                "Ask \(.applicationName)",
+                "שאל את \(.applicationName)"
             ],
             shortTitle: "Ask Rembloom",
             systemImageName: "brain.head.profile"
