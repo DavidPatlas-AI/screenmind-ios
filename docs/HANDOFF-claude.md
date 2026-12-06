@@ -83,7 +83,7 @@ Phase 5 head is `215703f`. Swift checks run 47658577171 and pull request run 476
 Commit message starts with `Phase 6:`. Do not redo this.
 
 - The full screenshot pass (`scanAllScreenshots`) is still resumable through `scan-ledger.json`. Each batch is at most `AlbumPlan.batchSize` (4). `AlbumImport.prepare` reads and runs OCR for that batch off the main actor (`TextRecognition.recognizeSync` inside the task group), then the library commit stays serial.
-- While the scan is running the home gem scales with `albumScan.fraction` and the caption is `הפנינה מתמלאת · N מתוך M`. The UI test snaps `43-import-progress` with the seeded 400 of 2,500.
+- While the scan is running the home gem scales with `albumScan.fraction` and the caption is `הפנינה מתמלאת · N מתוך M`. The gem is shown during a running scan even when the vault is still empty; the idle empty state stays `מתחילים בכמה צילומים.`. The UI test snaps `43-import-progress` with the seeded 400 of 2,500.
 - `GraphPerformanceTests` builds `NeuralGraph` for 5,000 synthetic captures and fails if that takes 12 seconds or grows resident memory by 300 MB. The assertion message records the measured seconds and bytes. Compare resident size as a signed `Int64` delta. An unsigned wrap (`before` larger than `after`) is not growth; `a03b155` failed to compile because `hebrewRecognitionSupported` is `private(set)` in `NativeLibrary.swift`, and `e320385` sets it through `noteHebrewRecognition`. Do not assign the property from `AlbumScan.swift`.
 
 ## Left after phase 6

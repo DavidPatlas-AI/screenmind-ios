@@ -52,7 +52,7 @@ struct MemoryGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                if library.captures.isEmpty {
+                if library.captures.isEmpty && library.albumScan.status != .running {
                     empty
                         .padding(.horizontal, 20)
                 } else {
