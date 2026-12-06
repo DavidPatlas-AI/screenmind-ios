@@ -698,7 +698,7 @@ extension NativeLibrary {
                         current.summary = card.summary.isEmpty ? nil : String(card.summary.prefix(280))
                     }
                 }) ?? stored
-                hebrewRecognitionSupported = reading.hebrewSupported
+                noteHebrewRecognition(reading.hebrewSupported)
             } else if stored.textStatus == "pending" {
                 stored = (try? vault.update(stored.id) { $0.textStatus = "failed" }) ?? stored
             }
