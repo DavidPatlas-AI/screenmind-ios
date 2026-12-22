@@ -107,4 +107,35 @@ final class AIAssistantTests: XCTestCase {
         XCTAssertEqual(cards.first?.title, "כדאי להשוות את Sony")
         XCTAssertEqual(cards.first?.secondary, "אחר כך")
     }
+
+    func testReadingDropsLinksThatAreNotInTheScreenshotText() {
+        // Seen on a real screenshot: a link card showed "Motionsites-AI/claude-skill" and the model returned a misspelled URL.
+        let raw = #"{"whySaved":"skill","intent":"remember","entities":[{"kind":"link","value":"https://github.com/Motonsites-AI/claude-skill"},{"kind":"link","value":"https://github.com"},{"kind":"product","value":"claude-skill"}],"insight":"try it"}"#
+        let source = "Motionsites-AI/claude-skill\nFree Claude skill\ngithub.com"
+        let reading = CloudMemory.parseReading(raw, source: source)
+        XCTAssertEqual(reading?.entities.map(\.value), ["https://github.com", "claude-skill"])
+    }
+
+    func testLinkCheckIgnoresSchemeCaseAndTrailingSlash() {
+        XCTAssertTrue(CloudMemory.linkAppears("HTTPS://Example.com/a/", in: "see example.com/a for details"))
+        XCTAssertFalse(CloudMemory.linkAppears("https://example.com/b", in: "see example.com/a"))
+        XCTAssertFalse(CloudMemory.linkAppears("   ", in: "anything"))
+    }
+
+    func testVisionAsksForHebrewRussianAndEnglishWhenSupported() {
+        XCTAssertEqual(TextRecognition.visionLanguages(supported: ["en-US", "ru-RU", "he-IL", "fr-FR"]), ["he-IL", "ru-RU", "en-US"])
+        XCTAssertEqual(TextRecognition.visionLanguages(supported: ["en-US", "fr-FR"]), ["en-US"])
+        XCTAssertEqual(TextRecognition.visionLanguages(supported: ["fr-FR"]), ["fr-FR"])
+        XCTAssertEqual(TextRecognition.visionLanguages(supported: []), [])
+    }
+
+    func testTesseractUsesOnlyBundledLanguageFiles() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for name in ["heb", "eng"] { FileManager.default.createFile(atPath: dir.appendingPathComponent(name + ".traineddata").path, contents: Data()) }
+        XCTAssertEqual(TextRecognition.tesseractLanguages(in: dir.path), "heb+eng")
+        FileManager.default.createFile(atPath: dir.appendingPathComponent("rus.traineddata").path, contents: Data())
+        XCTAssertEqual(TextRecognition.tesseractLanguages(in: dir.path), "heb+rus+eng")
+    }
 }
