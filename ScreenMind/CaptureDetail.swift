@@ -65,6 +65,7 @@ struct CaptureDetail: View {
                                     .foregroundStyle(NativeTheme.secondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
+                            cloudLinks(capture)
                             suggestedActions(capture, card: card)
                             Button("פעולות מהצילום") { showActions = true }
                                 .buttonStyle(.bordered)
@@ -181,6 +182,44 @@ struct CaptureDetail: View {
                 ContentUnavailableView("המקור אינו זמין.", systemImage: "photo")
             }
         }
+    }
+
+    /// A link seen as written opens in Safari. A link the model assembled is plain text marked "לבדיקה".
+    @ViewBuilder private func cloudLinks(_ capture: Capture) -> some View {
+        if let links = capture.currentAIAnalysis?.cloudLinks, !links.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(links, id: \.self) { link in
+                    if !link.needsReview, let url = CaptureDetail.openableURL(link.value) {
+                        Link(link.value, destination: url)
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("capture.link")
+                    } else {
+                        HStack(spacing: 8) {
+                            Text("לבדיקה")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                .background(Capsule().fill(NativeTheme.canvas))
+                                .foregroundStyle(NativeTheme.secondary)
+                            Text(link.value)
+                                .font(.subheadline)
+                                .foregroundStyle(NativeTheme.secondary)
+                                .lineLimit(1)
+                                .textSelection(.enabled)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("capture.linkToReview")
+                    }
+                }
+            }
+        }
+    }
+
+    static func openableURL(_ value: String) -> URL? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let full = trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: full), let host = url.host, host.contains(".") else { return nil }
+        return url
     }
 
     private func fact(_ card: MemoryCard) -> String? {

@@ -121,6 +121,8 @@ final class ScriptedAITransport: AITransport {
 struct CloudEntity: Equatable, Codable, Sendable {
     var kind: String
     var value: String
+    /// Only for links: the model assembled the address from parts seen separately in the screenshot.
+    var needsReview: Bool = false
 }
 
 struct CloudReading: Equatable, Sendable {
@@ -267,6 +269,17 @@ enum CloudMemory {
         return !needle.isEmpty && source.lowercased().contains(needle)
     }
 
+    /// A link that is not in the text as written, but whose every part is (host, path segments).
+    /// Seen on link cards: "Motionsites-AI/claude-skill" on one line and "github.com" on another.
+    static func linkAssembled(_ value: String, in source: String) -> Bool {
+        var t = value.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["https://", "http://"] where t.hasPrefix(prefix) { t.removeFirst(prefix.count) }
+        let parts = t.split(separator: "/").map(String.init).filter { !$0.isEmpty }
+        guard parts.count >= 2 else { return false }
+        let haystack = source.lowercased()
+        return parts.allSatisfy { haystack.contains($0) }
+    }
+
     static func parseReading(_ raw: String, source: String? = nil) -> CloudReading? {
         guard let object = jsonObject(raw) as? [String: Any],
               let why = object["whySaved"] as? String, !why.isEmpty,
@@ -276,7 +289,10 @@ enum CloudMemory {
         let entities = (object["entities"] as? [[String: Any]] ?? []).compactMap { item -> CloudEntity? in
             guard let kind = item["kind"] as? String, allowed.contains(kind),
                   let value = item["value"] as? String, !value.isEmpty else { return nil }
-            if kind == "link", let source, !linkAppears(value, in: source) { return nil }
+            if kind == "link", let source, !linkAppears(value, in: source) {
+                guard linkAssembled(value, in: source) else { return nil }
+                return CloudEntity(kind: kind, value: value, needsReview: true)
+            }
             return CloudEntity(kind: kind, value: value)
         }
         return CloudReading(whySaved: why, intent: intent, entities: entities, insight: insight)
@@ -310,6 +326,8 @@ enum CloudLibrary {
             )
             analysis.whySaved = reading.whySaved
             analysis.cloudInsight = reading.insight
+            let links = reading.entities.filter { $0.kind == "link" }.map { SavedLink(value: $0.value, needsReview: $0.needsReview) }
+            analysis.cloudLinks = links.isEmpty ? nil : links
             results[capture.id] = analysis
         }
         return results
