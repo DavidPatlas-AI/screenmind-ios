@@ -223,7 +223,7 @@ enum TextRecognition {
         return png
     }
 
-    /// Tesseract 5 expects this directory to contain `heb.traineddata` and `eng.traineddata`.
+    /// Tesseract 5 expects this directory to contain `heb.traineddata` and `eng.traineddata` (`rus.traineddata` is optional).
     private static func tessdataDirectory() -> String? {
         let bundles = [Bundle.main, Bundle(for: TextRecognitionBundleToken.self)]
         for bundle in bundles {
@@ -238,11 +238,28 @@ enum TextRecognition {
         return nil
     }
 
+    /// Hebrew, Russian and English, in that order, limited to what this iOS version supports.
+    /// Before this, Vision was locked to en-US, so Russian and Hebrew screenshots were misread.
+    static func visionLanguages(supported: [String]) -> [String] {
+        let wanted = ["he-IL", "ru-RU", "en-US"]
+        let chosen = wanted.filter { supported.contains($0) }
+        if !chosen.isEmpty { return chosen }
+        return supported.first.map { [$0] } ?? []
+    }
+
+    /// Only languages whose model file is bundled; a missing file must not break OCR.
+    static func tesseractLanguages(in directory: String) -> String {
+        let available = ["heb", "rus", "eng"].filter {
+            FileManager.default.fileExists(atPath: (directory as NSString).appendingPathComponent("\($0).traineddata"))
+        }
+        return available.isEmpty ? "eng" : available.joined(separator: "+")
+    }
+
     private static func tesseractText(_ data: Data, tessdataDirectory: String) throws -> String {
         TesseractSwiftLog.isEnabled = false
         let api = try TesseractSwiftAPI(
             dataPath: tessdataDirectory,
-            language: "heb+eng",
+            language: tesseractLanguages(in: tessdataDirectory),
             ocrEngineMode: .lstmOnly,
             variables: [OCRVariable.preserveInterwordSpaces: "1"]
         )
@@ -259,12 +276,10 @@ enum TextRecognition {
         request.usesLanguageCorrection = true
         request.revision = VNRecognizeTextRequest.currentRevision
         let supported = (try? request.supportedRecognitionLanguages()) ?? []
-        if supported.contains("en-US") {
-            request.recognitionLanguages = ["en-US"]
-            request.automaticallyDetectsLanguage = false
-        } else if let first = supported.first {
-            request.recognitionLanguages = [first]
-            request.automaticallyDetectsLanguage = false
+        let languages = visionLanguages(supported: supported)
+        if !languages.isEmpty {
+            request.recognitionLanguages = languages
+            request.automaticallyDetectsLanguage = true
         }
         try VNImageRequestHandler(data: data, options: [:]).perform([request])
         let observations = (request.results ?? []).compactMap { observation -> OCRLine? in

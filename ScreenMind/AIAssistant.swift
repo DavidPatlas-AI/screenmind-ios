@@ -192,7 +192,7 @@ enum CloudMemory {
         if let cached = readings[cacheKey] { return cached }
         do {
             let raw = try await complete(provider: provider, secret: secret, user: readingPrompt(title: title, text: String(text.prefix(800))))
-            guard let parsed = parseReading(raw) else { return nil }
+            guard let parsed = parseReading(raw, source: title + "\n" + text) else { return nil }
             readings[cacheKey] = parsed
             return parsed
         } catch {
@@ -254,7 +254,20 @@ enum CloudMemory {
         return (sentence, ids)
     }
 
-    static func parseReading(_ raw: String) -> CloudReading? {
+    /// A link is kept only if it appears word for word in the screenshot text.
+    /// Models rebuild URLs from link cards and misspell them, so this is checked in code.
+    static func linkAppears(_ value: String, in source: String) -> Bool {
+        func normal(_ s: String) -> String {
+            var t = s.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            for prefix in ["https://", "http://"] where t.hasPrefix(prefix) { t.removeFirst(prefix.count) }
+            while t.hasSuffix("/") { t.removeLast() }
+            return t
+        }
+        let needle = normal(value)
+        return !needle.isEmpty && source.lowercased().contains(needle)
+    }
+
+    static func parseReading(_ raw: String, source: String? = nil) -> CloudReading? {
         guard let object = jsonObject(raw) as? [String: Any],
               let why = object["whySaved"] as? String, !why.isEmpty,
               let intent = object["intent"] as? String,
@@ -263,6 +276,7 @@ enum CloudMemory {
         let entities = (object["entities"] as? [[String: Any]] ?? []).compactMap { item -> CloudEntity? in
             guard let kind = item["kind"] as? String, allowed.contains(kind),
                   let value = item["value"] as? String, !value.isEmpty else { return nil }
+            if kind == "link", let source, !linkAppears(value, in: source) { return nil }
             return CloudEntity(kind: kind, value: value)
         }
         return CloudReading(whySaved: why, intent: intent, entities: entities, insight: insight)
