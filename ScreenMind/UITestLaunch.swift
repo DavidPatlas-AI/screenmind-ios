@@ -27,6 +27,57 @@ enum UITestLaunch {
         return nil
     }
 
+    /// A query that lights the brain map without sending the question.
+    static var brainQuery: String? {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-UITestBrainQuery"), arguments.count > index + 1 else { return nil }
+        return arguments[index + 1]
+        #else
+        return nil
+        #endif
+    }
+
+    /// Opens the focus sheet on the first node, since the map ignores taps during UI tests.
+    static var brainFocus: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-UITestBrainFocus")
+        #else
+        false
+        #endif
+    }
+
+    /// Shows the home widget, lock widget, and Live Activity together for a simulator snap.
+    static var widgetGallery: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-UITestWidgets")
+        #else
+        false
+        #endif
+    }
+
+    /// UI tests that opt into a fake Grok answer. Every other UI launch forces the provider off
+    /// so a previous test cannot leave a cloud key active.
+    static func configureCloudForTests() {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains(where: { $0.hasPrefix("-UITest") }) else { return }
+        CloudMemory.resetCache()
+        if arguments.contains("-UITestAIMock") {
+            AIPreferences.provider = .grok
+            let store = MemorySecretStore()
+            try? store.save("ui-test-key", account: AISecrets.account(.grok))
+            AISecrets.store = store
+            let content = "{\"sentence\":\"מצאתי תשובה מהמודל על המתכונים.\",\"ids\":[]}"
+            let envelope: [String: Any] = ["choices": [["message": ["content": content]]]]
+            let data = (try? JSONSerialization.data(withJSONObject: envelope)) ?? Data()
+            CloudMemory.transport = ScriptedAITransport(payload: data)
+        } else {
+            AIPreferences.provider = .off
+        }
+        #endif
+    }
+
     static func prepare(_ vault: Vault) throws {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments

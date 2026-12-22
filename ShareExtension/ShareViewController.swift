@@ -31,9 +31,15 @@ final class ShareViewController: UIViewController {
 
     private func saveAttachments() async throws -> ShareBatch {
         let vault = try Vault()
-        let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
-            .flatMap { $0.attachments ?? [] }.filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
-        guard !providers.isEmpty, providers.count <= 5 else { throw NativeError.message("בחר בין תמונה אחת לחמש תמונות בכל שיתוף.") }
+        let attachments = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
+        let providers = attachments.filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
+        let links = attachments.filter { provider in
+            !provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) &&
+            (provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier))
+        }
+        guard !providers.isEmpty || !links.isEmpty, providers.count + links.count <= 5 else {
+            throw NativeError.message("בחר בין תמונה או קישור אחד לחמישה בכל שיתוף.")
+        }
         var batch = ShareBatch()
         for provider in providers {
             guard let type = provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .image) == true }) else {
@@ -61,7 +67,44 @@ final class ShareViewController: UIViewController {
             batch.captureIDs.append(capture.id)
             if let identifier { batch.links.append(SharePhotoLink(captureID: capture.id, photoID: identifier)) }
         }
+        for provider in links {
+            guard let url = await loadWebURL(from: provider), let png = ShareIntake.cardPNG(for: url) else { continue }
+            let capture = try vault.save(data: png, name: ShareIntake.title(for: url) + ".png", photoIdentifier: nil, source: "share-url")
+            _ = try vault.update(capture.id) { current in
+                current.title = ShareIntake.title(for: url)
+                current.text = url.absoluteString
+                current.summary = url.absoluteString
+                current.textStatus = "complete"
+                current.origin = .note
+            }
+            batch.count += 1
+            batch.bytes += png.count
+            batch.captureIDs.append(capture.id)
+        }
+        guard batch.count > 0 else { throw NativeError.message("לא נמצאה תמונה או קישור לשמירה.") }
         return batch
+    }
+
+    private func loadWebURL(from provider: NSItemProvider) async -> URL? {
+        if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
+           let item = await loadSharedItem(provider, type: UTType.url.identifier) {
+            if let url = item as? URL { return ShareIntake.accepted(url) }
+            if let text = item as? String { return ShareIntake.webURL(in: text) }
+        }
+        if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
+           let item = await loadSharedItem(provider, type: UTType.plainText.identifier) {
+            if let text = item as? String { return ShareIntake.webURL(in: text) }
+            if let url = item as? URL { return ShareIntake.accepted(url) }
+        }
+        return nil
+    }
+
+    private func loadSharedItem(_ provider: NSItemProvider, type: String) async -> Any? {
+        await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: type, options: nil) { item, _ in
+                continuation.resume(returning: item)
+            }
+        }
     }
 
     private func photoIdentifier(from provider: NSItemProvider) async -> String? {
@@ -145,7 +188,11 @@ private struct ShareSaveView: View {
                     Button {
                         Task {
                             busy = true
-                            do { batch = try await save(); error = nil }
+                            do {
+                                batch = try await save()
+                                if batch?.links.isEmpty == true { finished = "הקישור נשמר ב־Rembloom." }
+                                error = nil
+                            }
                             catch { self.error = error.localizedDescription }
                             busy = false
                         }
@@ -192,6 +239,6 @@ private struct ShareSaveView: View {
         if let batch {
             return "הזיהוי ייכנס למוח כשתפתח את ScreenMind. למחוק את הצילום כדי לפנות \(SpaceEstimate.label(batch.bytes))?"
         }
-        return "שומרים את התמונה בארכיון הפרטי. מחיקה מהתמונות קורית רק אם תבקש, ואפשר גם אחר כך."
+        return "שומרים את התמונה או הקישור בארכיון הפרטי. מחיקה מהתמונות קורית רק אם תבקש, ואפשר גם אחר כך."
     }
 }

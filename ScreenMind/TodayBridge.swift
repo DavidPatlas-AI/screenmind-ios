@@ -131,15 +131,11 @@ enum TodayPlanner {
     }
 }
 
-/// Live Activities for an active reminder. The personal build ships without the
-/// widget extension, so it has nowhere to draw one and the button stays hidden.
+/// Live Activities for an active reminder. The widget extension draws the countdown,
+/// including in the personal IPA, which embeds that same extension.
 @MainActor enum LiveReminder {
     static var available: Bool {
-        #if SCREENMIND_PERSONAL
-        return false
-        #else
-        return ActivityAuthorizationInfo().areActivitiesEnabled
-        #endif
+        ActivityAuthorizationInfo().areActivitiesEnabled
     }
 
     static func isRunning(itemID: String) -> Bool {

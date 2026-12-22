@@ -12,10 +12,10 @@ if (!/^[A-Za-z0-9.-]+$/.test(bundle) || !/^group\.[A-Za-z0-9.-]+$/.test(group)) 
 const id = label => crypto.createHash("sha256").update("screenmind-ios:"+label).digest("hex").slice(0,24).toUpperCase();
 const objects = {};
 const add = (name, value) => { const key = id(name); objects[key] = value; return key; };
-const appFiles = ["Shared/Capture.swift","Shared/Vault.swift","Shared/BackupArchive.swift","Shared/VerifiedBackup.swift","Shared/LibraryBackup.swift","Shared/BackupEncryption.swift","ScreenMind/BackupInspectionView.swift","Shared/SpacePrompt.swift","ScreenMind/ScreenMindApp.swift","ScreenMind/NativeLibrary.swift","ScreenMind/PhotoService.swift","ScreenMind/TextRecognition.swift","ScreenMind/AlbumScan.swift","ScreenMind/AlbumCleanupView.swift","ScreenMind/NativeHome.swift","ScreenMind/NativeActions.swift","ScreenMind/MemoryLexicalIndex.swift","ScreenMind/MemoryChat.swift","ScreenMind/AttentionCenter.swift","ScreenMind/LocalReminders.swift","ScreenMind/ProjectBridges.swift","ScreenMind/MemoryDiscovery.swift","ScreenMind/ProjectStory.swift","ScreenMind/AIArticleView.swift","ScreenMind/AIAnswerView.swift","ScreenMind/LibraryViews.swift","ScreenMind/ReviewFlow.swift","ScreenMind/CaptureDetail.swift","ScreenMind/CleanupView.swift","ScreenMind/IdeasBrain.swift","ScreenMind/IdeasBrainView.swift","ScreenMind/CaptureInsights.swift","ScreenMind/UITestLaunch.swift","ScreenMind/MemoryUnderstanding.swift","ScreenMind/GalleryViews.swift","ScreenMind/DesignMotion.swift","ScreenMind/BloomIcons.swift","ScreenMind/BloomSplash.swift","ScreenMind/LiquidGlass.swift","ScreenMind/MemoryGarden.swift","ScreenMind/DepthTimeline.swift","ScreenMind/SmartSearch.swift","ScreenMind/TodayBridge.swift","ScreenMind/NeuralGraph.swift","Shared/TodaySnapshot.swift"];
+const appFiles = ["Shared/Capture.swift","Shared/Vault.swift","Shared/BackupArchive.swift","Shared/VerifiedBackup.swift","Shared/LibraryBackup.swift","Shared/BackupEncryption.swift","ScreenMind/BackupInspectionView.swift","Shared/SpacePrompt.swift","Shared/ShareIntake.swift","ScreenMind/ScreenMindApp.swift","ScreenMind/NativeLibrary.swift","ScreenMind/PhotoService.swift","ScreenMind/TextRecognition.swift","ScreenMind/AlbumScan.swift","ScreenMind/AlbumCleanupView.swift","ScreenMind/NativeHome.swift","ScreenMind/NativeActions.swift","ScreenMind/MemoryLexicalIndex.swift","ScreenMind/MemoryChat.swift","ScreenMind/AttentionCenter.swift","ScreenMind/LocalReminders.swift","ScreenMind/ProjectBridges.swift","ScreenMind/MemoryDiscovery.swift","ScreenMind/ProjectStory.swift","ScreenMind/AIArticleView.swift","ScreenMind/AIAnswerView.swift","ScreenMind/AIAssistant.swift","ScreenMind/LibraryViews.swift","ScreenMind/ReviewFlow.swift","ScreenMind/CaptureDetail.swift","ScreenMind/CleanupView.swift","ScreenMind/IdeasBrain.swift","ScreenMind/IdeasBrainView.swift","ScreenMind/CaptureInsights.swift","ScreenMind/UITestLaunch.swift","ScreenMind/MemoryUnderstanding.swift","ScreenMind/GalleryViews.swift","ScreenMind/DesignMotion.swift","ScreenMind/BloomIcons.swift","ScreenMind/BloomSplash.swift","ScreenMind/LiquidGlass.swift","ScreenMind/MemoryGarden.swift","ScreenMind/DepthTimeline.swift","ScreenMind/SmartSearch.swift","ScreenMind/TodayBridge.swift","ScreenMind/NeuralGraph.swift","ScreenMind/ScreenshotActions.swift","ScreenMind/RembloomIntents.swift","ScreenMind/WidgetGalleryPreview.swift","Shared/TodaySnapshot.swift"];
 const widgetFiles = ["Shared/Capture.swift","Shared/Vault.swift","Shared/SpacePrompt.swift","Shared/TodaySnapshot.swift","Widgets/RembloomWidgets.swift"];
-const shareFiles = ["Shared/Capture.swift","Shared/Vault.swift","Shared/SpacePrompt.swift","ShareExtension/ShareViewController.swift"];
-const testFiles = ["ScreenMindTests/ScreenMindTests.swift"];
+const shareFiles = ["Shared/Capture.swift","Shared/Vault.swift","Shared/SpacePrompt.swift","Shared/ShareIntake.swift","ShareExtension/ShareViewController.swift"];
+const testFiles = ["ScreenMindTests/ScreenMindTests.swift","ScreenMindTests/NeuralGraphTests.swift","ScreenMindTests/AIAssistantTests.swift","ScreenMindTests/ScreenshotActionTests.swift","ScreenMindTests/RembloomIntentTests.swift","ScreenMindTests/GraphPerformanceTests.swift"];
 const uiTestFiles = ["ScreenMindUITests/ScreenMindUITests.swift"];
 for (const file of new Set([...appFiles,...shareFiles,...widgetFiles,...testFiles,...uiTestFiles])) if(!fs.existsSync(path.join(root,file))) throw Error("Missing source: "+file);
 for (const file of ["ScreenMind/tessdata/heb.traineddata","ScreenMind/tessdata/eng.traineddata","ScreenMindTests/Fixtures/hebrew-sample.png"]) {
@@ -69,14 +69,18 @@ function plist(value,depth=0) {
  return typeof value==="number"?String(value):JSON.stringify(value);
 }
 if (personal) {
- objects[appID].buildPhases = objects[appID].buildPhases.filter(phase => phase !== embed);
- objects[appID].dependencies = [];
- objects[projectID].targets = [appID, testID, uiTestID];
- objects[projectID].attributes.TargetAttributes[appID].SystemCapabilities = {};
- for (const key of objects[objects[appID].buildConfigurationList].buildConfigurations) {
-  objects[key].buildSettings.CODE_SIGN_ENTITLEMENTS = "";
-  objects[key].buildSettings.PRODUCT_BUNDLE_IDENTIFIER = bundle + ".personal";
- }
+ // A free Apple ID can register only a few App IDs a week. The personal IPA keeps
+ // the main app plus these two extensions and no third one. Entitlements stay so
+ // the App Group is requested when Sideloadly signs.
+ objects[projectID].targets = [appID, shareID, widgetID, testID, uiTestID];
+ const personalBundle = (target, suffix) => {
+  for (const key of objects[objects[target].buildConfigurationList].buildConfigurations) {
+   objects[key].buildSettings.PRODUCT_BUNDLE_IDENTIFIER = bundle + ".personal" + suffix;
+  }
+ };
+ personalBundle(appID, "");
+ personalBundle(shareID, ".share");
+ personalBundle(widgetID, ".widgets");
 }
 const projectDir=path.join(root,"ScreenMind.xcodeproj");
 fs.mkdirSync(path.join(projectDir,"xcshareddata","xcschemes"),{recursive:true});

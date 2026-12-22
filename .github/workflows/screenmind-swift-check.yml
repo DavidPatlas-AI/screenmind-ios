@@ -5,6 +5,7 @@ on:
       - screenmind-v2-memory-answers
       - redesign/aurora-dark
       - redesign/rembloom-v3
+      - claude-handoff/v3-continue
   pull_request:
   workflow_dispatch:
 permissions:

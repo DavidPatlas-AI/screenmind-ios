@@ -219,6 +219,9 @@ struct ImportReport: Identifiable, Sendable {
             current.textStatus = result.text.isEmpty ? "noText" : (overwrite ? "reread" : "complete")
         }
     }
+    func noteHebrewRecognition(_ supported: Bool) {
+        hebrewRecognitionSupported = supported
+    }
     func rerecognize(_ id: String) async {
         guard !busy, !scanLoopActive, let vault, let capture = captures.first(where: { $0.id == id }) else { return }
         busy = true

@@ -1,7 +1,10 @@
 import SwiftUI
 import UIKit
 @main struct ScreenMindApp: App {
-    init() { FirstRunTourStore.applyLaunchArguments() }
+    init() {
+        FirstRunTourStore.applyLaunchArguments()
+        UITestLaunch.configureCloudForTests()
+    }
     @StateObject private var library = NativeLibrary()
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {

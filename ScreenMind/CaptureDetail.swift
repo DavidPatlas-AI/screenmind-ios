@@ -10,6 +10,7 @@ struct CaptureDetail: View {
     var onAsk: ((String) -> Void)? = nil
     @State private var original = false
     @State private var showText = false
+    @State private var showActions = false
     @State private var browsingID: String?
     @State private var pageWidth: CGFloat = 390
     private var shownID: String { browsingID ?? id }
@@ -65,6 +66,9 @@ struct CaptureDetail: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             suggestedActions(capture, card: card)
+                            Button("פעולות מהצילום") { showActions = true }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("capture.actions")
                             Button { showText.toggle() } label: {
                                 HStack {
                                     Text("הצג טקסט").font(.body.weight(.semibold)).foregroundStyle(NativeTheme.ink)
@@ -121,6 +125,9 @@ struct CaptureDetail: View {
                     }
                 }
                 .onPreferenceChange(DetailWidthKey.self) { if $0 > 1 { pageWidth = $0 } }
+                .sheet(isPresented: $showActions) {
+                    ScreenshotActionSheet(draft: ScreenshotActions.draft(for: capture))
+                }
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

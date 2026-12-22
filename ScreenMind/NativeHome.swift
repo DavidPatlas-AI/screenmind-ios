@@ -18,6 +18,7 @@ struct NativeHome: View {
     @State private var askDraft = ""
     @State private var askNonce = 0
     @State private var brainTopic: String?
+    @State private var widgetGallery = false
     @Namespace private var hero
     var body: some View {
         TabView(selection: $tab) {
@@ -42,7 +43,10 @@ struct NativeHome: View {
             }.tabItem { Label("היום שלי", image: tab == 3 ? "V3TabTodayOn" : "V3TabToday") }.tag(3)
         }
         .tint(NativeTheme.lime)
-        .onAppear { GlassTabBar.install() }
+        .onAppear {
+            GlassTabBar.install()
+            if UITestLaunch.widgetGallery { widgetGallery = true }
+        }
         .sensoryFeedback(.selection, trigger: tab)
         .overlay { FirstRunTour() }
         .overlay { BloomSplash() }
@@ -143,6 +147,9 @@ struct NativeHome: View {
             Text(scanPrompt == .album
                  ? "כל צילומי המסך שהגישה מאפשרת. הסריקה רצה בסבבים קטנים, ואפשר להשהות. סגירה באמצע ממשיכה בפתיחה הבאה. הטקסט נשמר במכשיר עם עותק מוקטן. שום צילום לא נמחק בשלב הזה."
                  : "אפשר לאשר גישה מוגבלת. בסבב נשמרים עד 20 צילומים חדשים מתוך 100 האחרונים הנגישים. מקור מ־iCloud עשוי לדרוש הורדה. לא תתבצע מחיקה.")
+        }
+        .fullScreenCover(isPresented: $widgetGallery) {
+            WidgetGalleryPreview()
         }
     }
 

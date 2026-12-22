@@ -209,6 +209,10 @@ struct NativeSettingsView: View {
     var cleanupSelection: (Set<String>) -> Void = { _ in }
     var onScan: () -> Void = {}
     var onScanAll: () -> Void = {}
+    @AppStorage(AIPreferences.key) private var providerRaw = AIProvider.off.rawValue
+    @State private var keyDraft = ""
+    @State private var aiNote = ""
+    @State private var aiBusy = false
     var body: some View {
         NavigationStack {
             Form {
@@ -236,6 +240,45 @@ struct NativeSettingsView: View {
                     Text("עברית ואנגלית מזוהות במכשיר עם Tesseract. כשאין עברית בתמונה, הזיהוי יכול להשתמש ב־Vision. שורת המצב לא נכנסת לטקסט. אפשר לתקן הכול.")
                         .accessibilityIdentifier("settings.onDevice")
                         .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("בינה מלאכותית") {
+                    Text(AIPreferences.privacyNote)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings.ai")
+                    Picker("ספק", selection: $providerRaw) {
+                        ForEach(AIProvider.allCases) { provider in
+                            Text(provider.title).tag(provider.rawValue)
+                        }
+                    }
+                    if providerRaw != AIProvider.off.rawValue {
+                        SecureField("מפתח API", text: $keyDraft)
+                        Button("שמור מפתח") {
+                            let provider = AIProvider(rawValue: providerRaw) ?? .off
+                            let trimmed = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard provider != .off, !trimmed.isEmpty else { return }
+                            do {
+                                try AISecrets.store.save(trimmed, account: AISecrets.account(provider))
+                                keyDraft = ""
+                                aiNote = "המפתח נשמר במחזיק המפתחות."
+                            } catch {
+                                aiNote = "שמירת המפתח נכשלה."
+                            }
+                        }
+                        Button("נתח את הצילומים") {
+                            aiBusy = true
+                            Task {
+                                let batch = await CloudLibrary.analyses(for: library.captures)
+                                let count = library.applyAIAnalyses(batch)
+                                aiNote = count == 0 ? "לא נשמר ניתוח. בדוק את המפתח או החיבור." : "נשמרו \(count) ניתוחים במכשיר."
+                                aiBusy = false
+                            }
+                        }
+                        .disabled(aiBusy)
+                    }
+                    if !aiNote.isEmpty {
+                        Text(aiNote).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Section("גישה לתמונות") {
                     Text("אפשר להתחיל מבחירה מוגבלת דרך +. סריקה ופינוי דורשים גישה לאותם צילומים דרך ספריית התמונות.")
