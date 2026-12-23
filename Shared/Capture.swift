@@ -178,6 +178,14 @@ struct AIAnalysis: Codable, Hashable, Sendable {
     var whySaved: String? = nil
     /// A short insight the cloud reading produced. Nil until a provider is on and a reading is cached.
     var cloudInsight: String? = nil
+    /// Links the cloud reading found. A link the model assembled from separate parts is kept with needsReview.
+    var cloudLinks: [SavedLink]? = nil
+}
+
+struct SavedLink: Codable, Hashable, Sendable {
+    var value: String
+    /// True when the address does not appear as written in the screenshot but was put together from its parts.
+    var needsReview: Bool
 }
 extension Capture {
     var aiInputTitle: String { String(title.prefix(200)) }
